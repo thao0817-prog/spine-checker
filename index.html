@@ -214,7 +214,7 @@
 </head>
 <body>
   <div class="container">
-    <h1>Spine Project & Animation Checker</h1>
+    <h1>Spine Project &amp; Animation Checker</h1>
     <p class="subtitle">Kéo thả file <code>.zip</code>, cả thư mục project, file <code>.json</code> hoặc các ảnh frame rời vào bất kỳ đâu trên trang để xem nhanh animation chuỗi frame, kiểm tra thiếu frame và file rác.</p>
 
     <div class="dropzone" id="dropzone">
@@ -272,11 +272,11 @@
 
     function escapeHtml(str) {
       return String(str)
-        .replace(/&/g, '&')
-        .replace(/</g, '<')
-        .replace(/>/g, '>')
-        .replace(/"/g, '"')
-        .replace(/'/g, ''');
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
     }
 
     pickZipBtn.addEventListener('click', (e) => {
@@ -329,4 +329,435 @@
       if (entryObjects.length > 0) {
         showStatus('Đang quét file/thư mục...', '');
         for (const entry of entryObjects) {
-          const collected =
+          const collected = await readEntry(entry, '');
+          entries.push(...collected);
+        }
+      } else if (fallbackFiles.length > 0) {
+        entries = fallbackFiles.map((f) => ({ path: f.webkitRelativePath || f.name, file: f }));
+      }
+
+      if (!entries.length) {
+        showStatus('Không nhận được file nào. Nếu bạn kéo trực tiếp từ bên trong WinRAR/7-Zip/Zalo, hãy lưu/giải nén ra máy tính trước rồi thả lại (hoặc bấm nút chọn file).', 'warn');
+        return;
+      }
+
+      if (entries.length === 1 && entries[0].file.name.toLowerCase().endsWith('.zip')) {
+        await processZip(entries[0].file);
+      } else {
+        await processEntries(entries);
+      }
+    });
+
+    async function readEntry(entry, prefix) {
+      if (entry.isFile) {
+        return new Promise((resolve) => {
+          entry.file(
+            (file) => resolve([{ path: prefix + file.name, file }]),
+            () => resolve([])
+          );
+        });
+      }
+      if (entry.isDirectory) {
+        const reader = entry.createReader();
+        const allChildren = [];
+        while (true) {
+          const batch = await new Promise((resolve) => {
+            reader.readEntries(resolve, () => resolve([]));
+          });
+          if (!batch.length) break;
+          allChildren.push(...batch);
+        }
+        const results = [];
+        for (const child of allChildren) {
+          const childItems = await readEntry(child, prefix + entry.name + '/');
+          results.push(...childItems);
+        }
+        return results;
+      }
+      return [];
+    }
+
+    zipInput.addEventListener('change', async (e) => {
+      const files = [...(e.target.files || [])];
+      if (!files.length) return;
+      if (files.length === 1 && files[0].name.toLowerCase().endsWith('.zip')) {
+        await processZip(files[0]);
+      } else {
+        await processEntries(files.map((f) => ({ path: f.webkitRelativePath || f.name, file: f })));
+      }
+      zipInput.value = '';
+    });
+
+    folderInput.addEventListener('change', async (e) => {
+      const files = [...(e.target.files || [])];
+      if (files.length) {
+        await processEntries(files.map((f) => ({ path: f.webkitRelativePath || f.name, file: f })));
+      }
+      folderInput.value = '';
+    });
+
+    async function processZip(zipFile) {
+      cleanup();
+      if (typeof JSZip === 'undefined') {
+        showStatus('Không đọc được file .zip vì thư viện JSZip chưa tải được. Hãy giải nén file .zip rồi kéo thả thư mục vào đây.', 'err');
+        resultsEl.innerHTML = '';
+        return;
+      }
+      showStatus('Đang giải nén trong trình duyệt: ' + zipFile.name + '...', '');
+      resultsEl.innerHTML = '<div class="card">Đang đọc <strong>' + escapeHtml(zipFile.name) + '</strong>...</div>';
+      try {
+        const zip = await JSZip.loadAsync(zipFile);
+        const entries = [];
+        for (const [path, obj] of Object.entries(zip.files)) {
+          if (obj.dir) continue;
+          const blob = await obj.async('blob');
+          const fileName = path.split('/').pop();
+          entries.push({ path, file: new File([blob], fileName, { type: blob.type }) });
+        }
+        await processEntries(entries);
+      } catch (err) {
+        showStatus('Lỗi đọc ZIP: ' + err.message, 'err');
+        resultsEl.innerHTML = '<div class="card"><span class="badge err">Lỗi đọc ZIP</span><p>' + escapeHtml(err.message) + ' — hãy thử giải nén rồi kéo thả trực tiếp thư mục.</p></div>';
+      }
+    }
+
+    async function processEntries(entries) {
+      cleanup();
+      resultsEl.innerHTML = '';
+
+      const spineFiles = [];
+      const jsonFiles = [];
+      const images = [];
+      const junkFiles = [];
+      const badNames = [];
+      const junkRegex = /(thumbs\.db|\.ds_store|desktop\.ini)$/i;
+      const imgRegex = /\.(png|jpg|jpeg|webp)$/i;
+      const safeNameRegex = /^[a-zA-Z0-9._\-\/]+$/;
+
+      for (const item of entries) {
+        const lower = item.path.toLowerCase();
+        if (junkRegex.test(lower) || lower.includes('__macosx/')) {
+          junkFiles.push(item);
+        } else if (lower.endsWith('.spine')) {
+          spineFiles.push(item);
+        } else if (lower.endsWith('.json')) {
+          jsonFiles.push(item);
+        } else if (imgRegex.test(lower)) {
+          const url = URL.createObjectURL(item.file);
+          activeUrls.push(url);
+          images.push({ ...item, url });
+        }
+        if (!safeNameRegex.test(item.path) && !junkRegex.test(lower) && !lower.includes('__macosx/')) {
+          badNames.push(item.path);
+        }
+      }
+
+      const sequences = detectSequences(images);
+      showStatus(
+        'Đã đọc xong ' + entries.length + ' file (' + images.length + ' ảnh, ' + sequences.length + ' chuỗi animation, ' + spineFiles.length + ' file .spine).',
+        'ok'
+      );
+
+      // 1. Animation chuỗi frame
+      if (sequences.length) {
+        const hasMissing = sequences.some((s) => s.missing.length > 0);
+        const card = addCard(
+          'Xem nhanh Animation chuỗi frame (' + sequences.length + ' chuỗi)',
+          hasMissing ? 'Có chuỗi thiếu frame' : 'Đủ frame',
+          hasMissing ? 'err' : 'ok',
+          '<div class="seq-grid" id="seqGrid"></div>'
+        );
+        const seqGrid = card.querySelector('#seqGrid');
+        for (const seq of sequences) {
+          seqGrid.appendChild(buildSequencePlayer(seq));
+        }
+      }
+
+      // 2. File .json xuất từ Spine
+      for (const jf of jsonFiles) {
+        await inspectSpineJson(jf);
+      }
+
+      // 3. Tổng quan cấu trúc
+      const totalBytes = entries.reduce((s, e) => s + e.file.size, 0);
+      const status = (spineFiles.length === 0 && jsonFiles.length === 0 && images.length === 0)
+        ? 'err'
+        : (junkFiles.length || badNames.length ? 'warn' : 'ok');
+      const statusText = (spineFiles.length === 0 && jsonFiles.length === 0 && images.length === 0)
+        ? 'Không tìm thấy dữ liệu hợp lệ'
+        : (junkFiles.length || badNames.length ? 'Có cảnh báo' : 'Hợp lệ');
+
+      addCard('Tổng quan cấu trúc', statusText, status, `
+        <div class="grid">
+          <div class="stat"><div class="label">File .spine</div><div class="value">${spineFiles.length}</div></div>
+          <div class="stat"><div class="label">Chuỗi animation</div><div class="value">${sequences.length}</div></div>
+          <div class="stat"><div class="label">Tổng số ảnh</div><div class="value">${images.length}</div></div>
+          <div class="stat"><div class="label">File rác</div><div class="value">${junkFiles.length}</div></div>
+          <div class="stat"><div class="label">Tổng dung lượng</div><div class="value">${formatSize(totalBytes)}</div></div>
+        </div>
+        ${spineFiles.length ? '<ul class="list">' + spineFiles.map((s) => '<li><code>' + escapeHtml(s.path) + '</code> (' + formatSize(s.file.size) + ')</li>').join('') + '</ul>' : ''}
+        <p class="note">File <code>.spine</code> là nhị phân độc quyền nên trình duyệt chỉ phát được các <strong>chuỗi ảnh frame</strong>. Muốn xem đầy đủ chuyển động xương của file <code>.spine</code>, hãy mở bằng Spine Trial hoặc xuất kèm <code>.json</code> + <code>.atlas</code>.</p>
+      `);
+
+      // 4. Cảnh báo file rác & tên file
+      if (junkFiles.length || badNames.length) {
+        let html = '<ul class="list">';
+        for (const j of junkFiles) {
+          html += '<li>File rác hệ thống: <code>' + escapeHtml(j.path) + '</code> (' + formatSize(j.file.size) + ') — nên xóa trước khi gửi/build.</li>';
+        }
+        for (const b of badNames) {
+          html += '<li>Tên file có ký tự đặc biệt/khoảng trắng: <code>' + escapeHtml(b) + '</code></li>';
+        }
+        html += '</ul>';
+        addCard('Cảnh báo cần xử lý', (junkFiles.length + badNames.length) + ' mục', 'warn', html);
+      }
+
+      // 5. Xem trước toàn bộ ảnh
+      if (images.length) {
+        const card = addCard('Tất cả hình ảnh (' + images.length + ')', 'images/', 'ok', '<div class="gallery" id="gallery"></div>');
+        const gallery = card.querySelector('#gallery');
+        const sortedImgs = [...images].sort((a, b) => a.file.name.localeCompare(b.file.name, undefined, { numeric: true }));
+
+        for (const imgItem of sortedImgs) {
+          const div = document.createElement('div');
+          div.className = 'thumb';
+          div.innerHTML = '<img src="' + imgItem.url + '" alt="' + escapeHtml(imgItem.file.name) + '" /><div class="name">' + escapeHtml(imgItem.file.name) + '</div><div class="meta">' + formatSize(imgItem.file.size) + '</div>';
+          gallery.appendChild(div);
+
+          const imgEl = div.querySelector('img');
+          imgEl.onload = () => {
+            div.querySelector('.meta').textContent = imgEl.naturalWidth + '×' + imgEl.naturalHeight + ' · ' + formatSize(imgItem.file.size);
+          };
+        }
+      }
+    }
+
+    function detectSequences(images) {
+      const groups = {};
+      for (const item of images) {
+        const lastSlash = item.path.lastIndexOf('/');
+        const dir = lastSlash >= 0 ? item.path.slice(0, lastSlash + 1) : '';
+        const base = item.file.name.replace(/\.[^.]+$/, '');
+        const m = base.match(/^(.*?)(\d+)$/);
+        if (!m) continue;
+        const prefix = m[1];
+        const numStr = m[2];
+        const num = parseInt(numStr, 10);
+        const key = dir + prefix;
+        if (!groups[key]) groups[key] = { prefix, dir, pad: numStr.length, frames: [] };
+        groups[key].frames.push({ num, numStr, name: item.file.name, url: item.url });
+      }
+      return Object.values(groups)
+        .filter((g) => g.frames.length >= 2)
+        .sort((a, b) => a.prefix.localeCompare(b.prefix))
+        .map((g) => {
+          const byNum = new Map();
+          for (const f of g.frames) {
+            if (!byNum.has(f.num)) byNum.set(f.num, f);
+          }
+          const frames = [...byNum.values()].sort((a, b) => a.num - b.num);
+          const min = frames[0].num;
+          const max = frames[frames.length - 1].num;
+          const missing = [];
+          for (let i = min; i <= max; i++) {
+            if (!byNum.has(i)) missing.push(String(i).padStart(g.pad, '0'));
+          }
+          return {
+            prefix: g.prefix,
+            frames,
+            minLabel: frames[0].numStr,
+            maxLabel: frames[frames.length - 1].numStr,
+            missing
+          };
+        });
+    }
+
+    function buildSequencePlayer(seq) {
+      const box = document.createElement('div');
+      box.className = 'seq-box';
+      const missingHtml = seq.missing.length
+        ? '<span class="badge err">Thiếu: ' + escapeHtml(seq.missing.join(', ')) + '</span>'
+        : '<span class="badge ok">' + seq.frames.length + ' frame ✓</span>';
+
+      box.innerHTML = `
+        <div class="seq-head">
+          <strong>${escapeHtml(seq.prefix)}* (${escapeHtml(seq.minLabel)} → ${escapeHtml(seq.maxLabel)})</strong>
+          ${missingHtml}
+        </div>
+        <div class="seq-stage bg-checker">
+          <img alt="${escapeHtml(seq.prefix)}" />
+        </div>
+        <div class="seq-controls">
+          <button type="button" class="btn play-btn">⏸ Tạm dừng</button>
+          <button type="button" class="btn secondary prev-btn" title="Frame trước">◀</button>
+          <button type="button" class="btn secondary next-btn" title="Frame sau">▶</button>
+          <label>FPS:
+            <select class="fps-sel" style="background:#1e293b;color:#f1f5f9;border:1px solid #334155;border-radius:6px;padding:3px 6px;">
+              <option value="8">8</option>
+              <option value="12">12</option>
+              <option value="15">15</option>
+              <option value="24" selected>24</option>
+              <option value="30">30</option>
+              <option value="60">60</option>
+            </select>
+          </label>
+          <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
+            <input type="checkbox" class="loop-chk" checked /> Lặp
+          </label>
+          <span class="bg-dots" title="Đổi màu nền">
+            <button type="button" class="bg-dot active" data-bg="bg-checker" style="background:repeating-conic-gradient(#475569 0% 25%, #0f172a 0% 50%) 50% / 8px 8px;"></button>
+            <button type="button" class="bg-dot" data-bg="bg-dark" style="background:#000;"></button>
+            <button type="button" class="bg-dot" data-bg="bg-gray" style="background:#64748b;"></button>
+            <button type="button" class="bg-dot" data-bg="bg-light" style="background:#fff;"></button>
+          </span>
+        </div>
+        <input type="range" class="seq-scrub" min="0" max="${seq.frames.length - 1}" value="0" />
+        <div class="seq-meta">
+          <span class="frame-name"></span>
+          <span class="frame-pos"></span>
+        </div>
+      `;
+
+      seq.frames.forEach((f) => { const pre = new Image(); pre.src = f.url; });
+
+      const stage = box.querySelector('.seq-stage');
+      const imgEl = box.querySelector('img');
+      const playBtn = box.querySelector('.play-btn');
+      const prevBtn = box.querySelector('.prev-btn');
+      const nextBtn = box.querySelector('.next-btn');
+      const fpsSel = box.querySelector('.fps-sel');
+      const loopChk = box.querySelector('.loop-chk');
+      const scrub = box.querySelector('.seq-scrub');
+      const frameNameEl = box.querySelector('.frame-name');
+      const framePosEl = box.querySelector('.frame-pos');
+
+      let idx = 0;
+      let playing = true;
+      let timer = null;
+
+      function renderFrame() {
+        const f = seq.frames[idx];
+        imgEl.src = f.url;
+        scrub.value = idx;
+        frameNameEl.textContent = f.name;
+        framePosEl.textContent = (idx + 1) + '/' + seq.frames.length;
+      }
+
+      function stopTimer() {
+        if (timer) { clearInterval(timer); timer = null; }
+      }
+
+      function startTimer() {
+        stopTimer();
+        if (!playing) return;
+        const fps = parseInt(fpsSel.value, 10) || 24;
+        timer = setInterval(() => {
+          if (idx < seq.frames.length - 1) {
+            idx++;
+          } else if (loopChk.checked) {
+            idx = 0;
+          } else {
+            playing = false;
+            stopTimer();
+            playBtn.textContent = '▶ Phát';
+            return;
+          }
+          renderFrame();
+        }, Math.max(16, Math.round(1000 / fps)));
+      }
+
+      playBtn.onclick = () => {
+        playing = !playing;
+        if (playing && idx >= seq.frames.length - 1 && !loopChk.checked) idx = 0;
+        playBtn.textContent = playing ? '⏸ Tạm dừng' : '▶ Phát';
+        if (playing) { renderFrame(); startTimer(); } else stopTimer();
+      };
+
+      prevBtn.onclick = () => {
+        playing = false; stopTimer(); playBtn.textContent = '▶ Phát';
+        idx = (idx - 1 + seq.frames.length) % seq.frames.length;
+        renderFrame();
+      };
+
+      nextBtn.onclick = () => {
+        playing = false; stopTimer(); playBtn.textContent = '▶ Phát';
+        idx = (idx + 1) % seq.frames.length;
+        renderFrame();
+      };
+
+      scrub.oninput = () => {
+        playing = false; stopTimer(); playBtn.textContent = '▶ Phát';
+        idx = parseInt(scrub.value, 10) || 0;
+        renderFrame();
+      };
+
+      fpsSel.onchange = () => { if (playing) startTimer(); };
+
+      box.querySelectorAll('.bg-dot').forEach((dot) => {
+        dot.onclick = () => {
+          stage.className = 'seq-stage ' + dot.dataset.bg;
+          box.querySelectorAll('.bg-dot').forEach((d) => d.classList.remove('active'));
+          dot.classList.add('active');
+        };
+      });
+
+      renderFrame();
+      startTimer();
+      activeCleanups.push(stopTimer);
+      return box;
+    }
+
+    async function inspectSpineJson(fileItem) {
+      try {
+        const data = JSON.parse(await fileItem.file.text());
+        if (!data || !data.skeleton) return;
+        const animEntries = Object.entries(data.animations || {});
+        const rows = animEntries.map(([name, anim]) => {
+          const dur = estimateDuration(anim);
+          return '<tr><td><code>' + escapeHtml(name) + '</code></td><td>~' + dur.toFixed(2) + 's</td></tr>';
+        }).join('');
+        addCard(
+          'Animation trong ' + escapeHtml(fileItem.file.name),
+          'Spine ' + escapeHtml(data.skeleton.spine || 'N/A'),
+          'ok',
+          animEntries.length
+            ? '<table class="anim-table"><thead><tr><th>Tên animation</th><th>Thời lượng (ước tính)</th></tr></thead><tbody>' + rows + '</tbody></table>'
+            : '<p class="note">File JSON không có animation nào.</p>'
+        );
+      } catch (_) {}
+    }
+
+    function estimateDuration(obj) {
+      let max = 0;
+      if (!obj || typeof obj !== 'object') return 0;
+      if (Array.isArray(obj)) {
+        for (const item of obj) {
+          if (item && typeof item.time === 'number' && item.time > max) max = item.time;
+          const sub = estimateDuration(item);
+          if (sub > max) max = sub;
+        }
+      } else {
+        for (const val of Object.values(obj)) {
+          const sub = estimateDuration(val);
+          if (sub > max) max = sub;
+        }
+      }
+      return max;
+    }
+
+    function addCard(title, badgeText, badgeType, bodyHtml) {
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.innerHTML = '<h2><span>' + title + '</span><span class="badge ' + badgeType + '">' + badgeText + '</span></h2>' + bodyHtml;
+      resultsEl.appendChild(card);
+      return card;
+    }
+
+    function formatSize(bytes) {
+      if (bytes < 1024) return bytes + ' B';
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+      return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+    }
+  </script>
+</body>
+</html>
