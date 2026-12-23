@@ -3,16 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Spine Project & Animation Checker</title>
+  <title>Spine Animation Checker</title>
   <link rel="icon" href="data:," />
   <style>
     :root {
       --bg: #0f172a;
       --card: #1e293b;
+      --card-2: #0b1220;
       --border: #334155;
       --text: #f1f5f9;
       --muted: #94a3b8;
       --accent: #38bdf8;
+      --accent-soft: #0ea5e926;
       --ok: #22c55e;
       --warn: #f59e0b;
       --err: #ef4444;
@@ -24,23 +26,31 @@
       font-family: system-ui, -apple-system, sans-serif;
       background: var(--bg);
       color: var(--text);
-      padding: 24px;
+      padding: 20px;
       line-height: 1.5;
     }
-    .container { max-width: 1000px; margin: 0 auto; }
-    h1 { margin: 0 0 6px; font-size: 24px; }
-    .subtitle { color: var(--muted); margin: 0 0 20px; font-size: 14px; }
+    .container { max-width: 1180px; margin: 0 auto; }
+    h1 { margin: 0 0 4px; font-size: 22px; }
+    .subtitle { color: var(--muted); margin: 0 0 16px; font-size: 13px; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-size: 12px;
+    }
     .dropzone {
       border: 2px dashed var(--border);
       border-radius: 12px;
-      padding: 32px 20px;
+      padding: 22px 16px;
       text-align: center;
       background: var(--card);
       cursor: pointer;
       transition: border-color 0.2s, background 0.2s;
     }
     .dropzone.dragover { border-color: var(--accent); background: #172554; }
-    .actions { display: flex; gap: 10px; justify-content: center; margin-top: 14px; flex-wrap: wrap; }
+    .actions { display: flex; gap: 10px; justify-content: center; margin-top: 12px; flex-wrap: wrap; }
     .btn {
       padding: 8px 14px;
       background: var(--accent);
@@ -51,13 +61,15 @@
       cursor: pointer;
       font-size: 13px;
     }
+    .btn:hover { filter: brightness(1.06); }
     .btn.secondary { background: #334155; color: var(--text); }
     .btn.danger { background: #7f1d1d; color: #fecaca; border: 1px solid #ef444466; }
-    .btn.danger:hover { background: #991b1b; }
+    .btn.small { padding: 5px 10px; font-size: 12px; }
     input[type="file"] { display: none; }
+
     .status-bar {
       margin-top: 12px;
-      padding: 10px 14px;
+      padding: 9px 14px;
       border-radius: 8px;
       font-size: 13px;
       border: 1px solid var(--border);
@@ -67,108 +79,176 @@
     .status-bar.ok { border-color: #22c55e66; color: #86efac; background: #052e1666; }
     .status-bar.warn { border-color: #f59e0b66; color: #fcd34d; background: #451a0366; }
     .status-bar.err { border-color: #ef444466; color: #fca5a5; background: #450a0a66; }
-    .results { margin-top: 20px; display: grid; gap: 16px; }
-    .card {
+
+    /* Workspace 2 cột */
+    .workspace {
+      margin-top: 16px;
+      display: grid;
+      grid-template-columns: 290px minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 820px) {
+      .workspace { grid-template-columns: 1fr; }
+    }
+    .panel {
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 12px;
-      padding: 16px;
+      padding: 14px;
     }
-    .card h2 {
-      margin: 0 0 12px;
-      font-size: 16px;
+    .panel-title {
+      font-size: 14px;
+      font-weight: 700;
+      margin: 0 0 10px;
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 8px;
-      flex-wrap: wrap;
     }
-    .badge {
-      font-size: 12px;
-      padding: 2px 10px;
-      border-radius: 999px;
-      background: #0ea5e933;
-      color: var(--accent);
+    .spine-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 580px;
+      overflow-y: auto;
     }
-    .badge.ok { background: #22c55e33; color: var(--ok); }
-    .badge.warn { background: #f59e0b33; color: var(--warn); }
-    .badge.err { background: #ef444433; color: var(--err); }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-      gap: 10px;
-      margin-bottom: 12px;
-    }
-    .stat {
-      background: var(--bg);
-      padding: 10px;
-      border-radius: 8px;
+    .spine-item {
+      width: 100%;
+      text-align: left;
+      background: var(--card-2);
       border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px 11px;
+      color: var(--text);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: border-color 0.15s, background 0.15s;
     }
-    .stat .label { font-size: 12px; color: var(--muted); }
-    .stat .value { font-size: 18px; font-weight: 700; }
-    .list { margin: 8px 0 0; padding-left: 18px; font-size: 14px; }
-    .note { font-size: 13px; color: var(--muted); margin-top: 8px; }
-
-    /* Animation sequence player */
-    .seq-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-      gap: 14px;
+    .spine-item:hover { border-color: #64748b; }
+    .spine-item.active {
+      border-color: var(--accent);
+      background: #0c233a;
     }
-    .seq-box {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px;
-    }
-    .seq-head {
+    .spine-item-top {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 8px;
-      font-size: 13px;
-      gap: 6px;
-      flex-wrap: wrap;
+      gap: 8px;
     }
-    .seq-stage {
-      height: 210px;
+    .spine-name {
+      font-weight: 600;
+      font-size: 13px;
+      word-break: break-word;
+    }
+    .spine-sub {
+      font-size: 11px;
+      color: var(--muted);
+      word-break: break-all;
+    }
+    .badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .badge.ok { background: #22c55e2e; color: #86efac; }
+    .badge.warn { background: #f59e0b2e; color: #fcd34d; }
+    .badge.err { background: #ef44442e; color: #fca5a5; }
+
+    /* Chi tiết Spine bên phải */
+    .detail-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+    .detail-name { margin: 0; font-size: 18px; word-break: break-word; }
+    .detail-meta { font-size: 12px; color: var(--muted); margin-top: 2px; word-break: break-all; }
+
+    .notice-box {
+      padding: 10px 12px;
       border-radius: 8px;
+      font-size: 13px;
+      border: 1px solid #f59e0b66;
+      background: #451a0355;
+      color: #fde68a;
+      margin-bottom: 14px;
+    }
+    .notice-box.info {
+      border-color: #38bdf866;
+      background: #0c233a88;
+      color: #bae6fd;
+    }
+
+    .player-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 230px;
+      gap: 14px;
+      align-items: start;
+    }
+    @media (max-width: 960px) {
+      .player-layout { grid-template-columns: 1fr; }
+    }
+    .stage {
+      height: 360px;
+      border-radius: 10px;
       border: 1px solid var(--border);
       display: flex;
       align-items: center;
       justify-content: center;
       overflow: hidden;
-      margin-bottom: 10px;
+      position: relative;
     }
-    .seq-stage.bg-checker {
+    .stage.bg-checker {
       background: repeating-conic-gradient(#1e293b 0% 25%, #0f172a 0% 50%) 50% / 16px 16px;
     }
-    .seq-stage.bg-dark { background: #000; }
-    .seq-stage.bg-gray { background: #64748b; }
-    .seq-stage.bg-light { background: #fff; }
-    .seq-stage img {
+    .stage.bg-dark { background: #000000; }
+    .stage.bg-gray { background: #64748b; }
+    .stage.bg-light { background: #ffffff; }
+    .stage canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .stage img {
       max-width: 100%;
       max-height: 100%;
       object-fit: contain;
       user-select: none;
     }
-    .seq-controls {
+    .controls {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 8px;
       flex-wrap: wrap;
+      margin-top: 10px;
       font-size: 12px;
-      margin-bottom: 6px;
     }
-    .seq-controls .btn { padding: 5px 10px; font-size: 12px; }
-    .seq-scrub { width: 100%; margin: 4px 0; cursor: pointer; }
-    .seq-meta {
+    .controls select {
+      background: var(--card-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 6px;
+      font-size: 12px;
+    }
+    .scrub { width: 100%; margin: 8px 0 4px; cursor: pointer; }
+    .time-row {
       display: flex;
       justify-content: space-between;
       font-size: 12px;
       color: var(--muted);
-      font-family: ui-monospace, monospace;
+      font-family: ui-monospace, SFMono-Regular, monospace;
       gap: 8px;
     }
     .bg-dots { display: inline-flex; gap: 4px; margin-left: auto; }
@@ -182,77 +262,162 @@
     }
     .bg-dot.active { outline: 2px solid var(--accent); outline-offset: 1px; }
 
-    /* Gallery */
+    .anim-side {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      max-height: 440px;
+      overflow-y: auto;
+    }
+    .anim-side-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      margin: 0 0 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .anim-btn-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .anim-btn {
+      width: 100%;
+      text-align: left;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 7px 9px;
+      color: var(--text);
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+    }
+    .anim-btn:hover { border-color: #64748b; }
+    .anim-btn.active {
+      border-color: var(--accent);
+      background: #0c233a;
+      color: #e0f2fe;
+    }
+    .anim-btn-name {
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      word-break: break-all;
+    }
+    .anim-btn-meta {
+      font-size: 11px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    details {
+      margin-top: 14px;
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+    }
+    summary {
+      cursor: pointer;
+      font-size: 13px;
+      color: var(--accent);
+      user-select: none;
+    }
+    .warn-list { margin: 8px 0 0; padding-left: 18px; font-size: 13px; }
+    .warn-list li { margin-bottom: 4px; word-break: break-all; }
     .gallery {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
-      gap: 10px;
-      margin-top: 12px;
+      grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+      gap: 8px;
+      margin-top: 10px;
     }
     .thumb {
-      background: repeating-conic-gradient(#1e293b 0% 25%, #0f172a 0% 50%) 50% / 14px 14px;
+      background: repeating-conic-gradient(#1e293b 0% 25%, #0f172a 0% 50%) 50% / 12px 12px;
       border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 6px;
+      border-radius: 7px;
+      padding: 5px;
       text-align: center;
     }
     .thumb img {
       max-width: 100%;
-      height: 70px;
+      height: 58px;
       object-fit: contain;
       display: block;
-      margin: 0 auto 4px;
+      margin: 0 auto 3px;
     }
-    .thumb .name { font-size: 11px; font-family: ui-monospace, monospace; word-break: break-all; }
-    .thumb .meta { font-size: 10px; color: var(--muted); }
-    .anim-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
-    .anim-table th, .anim-table td {
-      border-bottom: 1px solid var(--border);
-      padding: 6px 8px;
-      text-align: left;
-    }
-    .anim-table th { color: var(--muted); font-weight: 600; }
+    .thumb-name { font-size: 10px; font-family: ui-monospace, monospace; word-break: break-all; }
+    .thumb-meta { font-size: 10px; color: var(--muted); }
+    .empty-msg { font-size: 13px; color: var(--muted); padding: 14px 0; }
   </style>
 </head>
 <body>
   <div class="container">
-    <h1>Spine Project & Animation Checker</h1>
-    <p class="subtitle">Kéo thả file <code>.zip</code>, cả thư mục project, file <code>.json</code> hoặc các ảnh frame rời vào bất kỳ đâu trên trang để xem nhanh animation chuỗi frame, kiểm tra thiếu frame và file rác.</p>
+    <h1>Spine Animation Checker</h1>
+    <p class="subtitle">Chọn từng Spine để xem tên Spine, danh sách animation bên trong và phát chuyển động gọn sạch (không hiện xương). Hỗ trợ file <code>.zip</code>, cả thư mục project, file <code>.json</code> + <code>.atlas</code> + <code>images/</code> hoặc file <code>.spine</code>.</p>
 
     <div class="dropzone" id="dropzone">
-      <div>Thả file <strong>.zip</strong>, <strong>thư mục project</strong> hoặc <strong>.json / ảnh</strong> vào đây (hoặc bấm vào khung để chọn file)</div>
+      <div>Kéo thả <strong>.zip</strong>, <strong>thư mục project</strong> hoặc các file <strong>.json / .atlas / .spine / ảnh</strong> vào đây</div>
       <div class="actions">
-        <button class="btn" type="button" id="pickZipBtn">Chọn file .zip / .json / ảnh</button>
+        <button class="btn" type="button" id="pickFileBtn">Chọn file .zip / .json / .atlas</button>
         <button class="btn secondary" type="button" id="pickFolderBtn">Chọn thư mục project</button>
         <button class="btn danger" type="button" id="resetBtn">Xóa tất cả làm lại</button>
       </div>
-      <input type="file" id="zipInput" multiple accept=".zip,.json,.spine,.atlas,.png,.jpg,.jpeg,.webp" />
+      <input type="file" id="fileInput" multiple accept=".zip,.json,.atlas,.txt,.spine,.skel,.png,.jpg,.jpeg,.webp" />
       <input type="file" id="folderInput" webkitdirectory directory multiple />
     </div>
 
-    <div class="status-bar" id="statusBar">Đang khởi tạo công cụ...</div>
-    <div class="results" id="results"></div>
+    <div class="status-bar" id="statusBar">Đang khởi tạo...</div>
+    <div id="appRoot"></div>
   </div>
 
   <script>
     const dropzone = document.getElementById('dropzone');
-    const zipInput = document.getElementById('zipInput');
+    const fileInput = document.getElementById('fileInput');
     const folderInput = document.getElementById('folderInput');
-    const pickZipBtn = document.getElementById('pickZipBtn');
+    const pickFileBtn = document.getElementById('pickFileBtn');
     const pickFolderBtn = document.getElementById('pickFolderBtn');
     const resetBtn = document.getElementById('resetBtn');
     const statusBar = document.getElementById('statusBar');
-    const resultsEl = document.getElementById('results');
+    const appRoot = document.getElementById('appRoot');
 
-    let activeCleanups = [];
-    let activeUrls = [];
     let dragCounter = 0;
     let currentRunId = 0;
     let jszipPromise = null;
+    let sessionUrls = [];
+    let stopActivePlayer = null;
+    let currentSpines = [];
+    let currentJunk = [];
+    let selectedSpineId = null;
 
-    function showStatus(message, type) {
-      statusBar.textContent = message;
+    function el(tag, className, text) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined && text !== null) node.textContent = String(text);
+      return node;
+    }
+
+    function showStatus(msg, type) {
+      statusBar.textContent = msg;
       statusBar.className = 'status-bar' + (type ? ' ' + type : '');
+    }
+
+    function formatSize(bytes) {
+      if (bytes < 1024) return bytes + ' B';
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+      return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+    }
+
+    function getDir(path) {
+      const norm = String(path).replace(/\\/g, '/');
+      const idx = norm.lastIndexOf('/');
+      return idx >= 0 ? norm.slice(0, idx + 1) : '';
+    }
+
+    function getBaseName(fileName) {
+      const idx = fileName.lastIndexOf('.');
+      return idx > 0 ? fileName.slice(0, idx) : fileName;
     }
 
     function loadJSZip() {
@@ -271,6 +436,34 @@
       return jszipPromise;
     }
 
+    function clearPlayer() {
+      if (typeof stopActivePlayer === 'function') {
+        stopActivePlayer();
+        stopActivePlayer = null;
+      }
+    }
+
+    function clearSession() {
+      clearPlayer();
+      for (const u of sessionUrls) URL.revokeObjectURL(u);
+      sessionUrls = [];
+      currentSpines = [];
+      currentJunk = [];
+      selectedSpineId = null;
+      appRoot.innerHTML = '';
+    }
+
+    function resetAll() {
+      currentRunId++;
+      clearSession();
+      dragCounter = 0;
+      dropzone.classList.remove('dragover');
+      fileInput.value = '';
+      folderInput.value = '';
+      showStatus('Đã xóa tất cả. Sẵn sàng — kéo thả hoặc chọn bộ file mới.', 'ok');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
     window.addEventListener('error', (e) => {
       showStatus('Lỗi JavaScript: ' + (e.message || 'Không rõ'), 'err');
     });
@@ -279,41 +472,12 @@
       showStatus('Lỗi xử lý: ' + msg, 'err');
     });
 
-    showStatus('Sẵn sàng — hỗ trợ kéo thả .zip, thư mục project, .json và ảnh rời.', 'ok');
+    showStatus('Sẵn sàng — hỗ trợ kéo thả .zip, thư mục project, .json + .atlas + images/ hoặc .spine.', 'ok');
     loadJSZip();
 
-    function cleanup() {
-      for (const fn of activeCleanups) fn();
-      activeCleanups = [];
-      for (const url of activeUrls) URL.revokeObjectURL(url);
-      activeUrls = [];
-    }
-
-    function resetAll() {
-      currentRunId++;
-      cleanup();
-      dragCounter = 0;
-      dropzone.classList.remove('dragover');
-      zipInput.value = '';
-      folderInput.value = '';
-      resultsEl.innerHTML = '';
-      showStatus('Đã xóa tất cả. Sẵn sàng — kéo thả hoặc chọn file mới.', 'ok');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-
-    function escapeHtml(str) {
-      const amp = String.fromCharCode(38);
-      return String(str)
-        .split(amp).join(amp + 'amp;')
-        .split(String.fromCharCode(60)).join(amp + 'lt;')
-        .split(String.fromCharCode(62)).join(amp + 'gt;')
-        .split(String.fromCharCode(34)).join(amp + 'quot;')
-        .split(String.fromCharCode(39)).join(amp + '#39;');
-    }
-
-    pickZipBtn.addEventListener('click', (e) => {
+    pickFileBtn.addEventListener('click', (e) => {
       e.stopPropagation();
-      zipInput.click();
+      fileInput.click();
     });
     pickFolderBtn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -323,9 +487,7 @@
       e.stopPropagation();
       resetAll();
     });
-    dropzone.addEventListener('click', () => {
-      zipInput.click();
-    });
+    dropzone.addEventListener('click', () => fileInput.click());
 
     window.addEventListener('dragenter', (e) => {
       e.preventDefault();
@@ -348,8 +510,8 @@
       dropzone.classList.remove('dragover');
 
       const dt = e.dataTransfer;
-      const items = dt && dt.items ? [...dt.items] : [];
-      const fallbackFiles = dt && dt.files ? [...dt.files] : [];
+      const items = dt && dt.items ? Array.from(dt.items) : [];
+      const fallbackFiles = dt && dt.files ? Array.from(dt.files) : [];
       const entryObjects = [];
 
       for (const item of items) {
@@ -374,7 +536,7 @@
 
       if (runId !== currentRunId) return;
       if (!entries.length) {
-        showStatus('Không nhận được file nào. Nếu bạn kéo trực tiếp từ bên trong WinRAR/7-Zip/Zalo, hãy lưu/giải nén ra máy tính trước rồi thả lại (hoặc bấm nút chọn file).', 'warn');
+        showStatus('Không nhận được file nào. Nếu kéo từ WinRAR/7-Zip/Zalo, hãy lưu ra máy trước rồi thả lại.', 'warn');
         return;
       }
 
@@ -396,27 +558,27 @@
       }
       if (entry.isDirectory) {
         const reader = entry.createReader();
-        const allChildren = [];
+        const all = [];
         while (true) {
           const batch = await new Promise((resolve) => {
             reader.readEntries(resolve, () => resolve([]));
           });
           if (!batch.length) break;
-          allChildren.push(...batch);
+          all.push(...batch);
         }
-        const results = [];
-        for (const child of allChildren) {
-          const childItems = await readEntry(child, prefix + entry.name + '/');
-          results.push(...childItems);
+        const out = [];
+        for (const child of all) {
+          const items = await readEntry(child, prefix + entry.name + '/');
+          out.push(...items);
         }
-        return results;
+        return out;
       }
       return [];
     }
 
-    zipInput.addEventListener('change', async (e) => {
-      const files = [...(e.target.files || [])];
-      zipInput.value = '';
+    fileInput.addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files || []);
+      fileInput.value = '';
       if (!files.length) return;
       if (files.length === 1 && files[0].name.toLowerCase().endsWith('.zip')) {
         await processZip(files[0]);
@@ -426,7 +588,7 @@
     });
 
     folderInput.addEventListener('change', async (e) => {
-      const files = [...(e.target.files || [])];
+      const files = Array.from(e.target.files || []);
       folderInput.value = '';
       if (files.length) {
         await processEntries(files.map((f) => ({ path: f.webkitRelativePath || f.name, file: f })));
@@ -435,15 +597,13 @@
 
     async function processZip(zipFile, existingRunId) {
       const runId = existingRunId !== undefined ? existingRunId : ++currentRunId;
-      cleanup();
-      showStatus('Đang chuẩn bị đọc file .zip: ' + zipFile.name + '...', '');
-      resultsEl.innerHTML = '<div class="card">Đang đọc <strong>' + escapeHtml(zipFile.name) + '</strong>...</div>';
+      clearSession();
+      showStatus('Đang đọc file .zip: ' + zipFile.name + '...', '');
 
-      const ready = await loadJSZip();
+      const ok = await loadJSZip();
       if (runId !== currentRunId) return;
-      if (!ready) {
-        showStatus('Không tải được thư viện đọc file .zip (JSZip bị chặn mạng/CDN). Hãy giải nén file .zip rồi kéo thả thư mục vào đây.', 'err');
-        resultsEl.innerHTML = '';
+      if (!ok) {
+        showStatus('Không tải được thư viện đọc .zip (JSZip). Hãy giải nén file rồi chọn cả thư mục.', 'err');
         return;
       }
 
@@ -456,135 +616,867 @@
           const blob = await obj.async('blob');
           if (runId !== currentRunId) return;
           const fileName = path.split('/').pop();
-          entries.push({ path, file: new File([blob], fileName, { type: blob.type }) });
+          entries.push({ path: path.replace(/\\/g, '/'), file: new File([blob], fileName, { type: blob.type }) });
         }
         await processEntries(entries, runId);
       } catch (err) {
         if (runId !== currentRunId) return;
-        showStatus('Lỗi đọc ZIP: ' + err.message, 'err');
-        resultsEl.innerHTML = '<div class="card"><span class="badge err">Lỗi đọc ZIP</span><p>' + escapeHtml(err.message) + ' — hãy thử giải nén rồi kéo thả trực tiếp thư mục.</p></div>';
+        showStatus('Lỗi đọc file ZIP: ' + err.message, 'err');
       }
     }
 
     async function processEntries(entries, existingRunId) {
       const runId = existingRunId !== undefined ? existingRunId : ++currentRunId;
-      cleanup();
-      resultsEl.innerHTML = '';
+      clearSession();
 
-      const spineFiles = [];
-      const jsonFiles = [];
-      const images = [];
-      const junkFiles = [];
-      const badNames = [];
       const junkRegex = /(thumbs\.db|\.ds_store|desktop\.ini)$/i;
       const imgRegex = /\.(png|jpg|jpeg|webp)$/i;
       const safeNameRegex = /^[a-zA-Z0-9._\-\/]+$/;
 
+      const jsonEntries = [];
+      const atlasEntries = [];
+      const spineProjectEntries = [];
+      const skelEntries = [];
+      const imageEntries = [];
+      const junkFiles = [];
+
       for (const item of entries) {
-        const lower = item.path.toLowerCase();
+        const normPath = item.path.replace(/\\/g, '/');
+        const lower = normPath.toLowerCase();
         if (junkRegex.test(lower) || lower.includes('__macosx/')) {
-          junkFiles.push(item);
-        } else if (lower.endsWith('.spine')) {
-          spineFiles.push(item);
+          junkFiles.push({ ...item, path: normPath });
         } else if (lower.endsWith('.json')) {
-          jsonFiles.push(item);
+          jsonEntries.push({ ...item, path: normPath });
+        } else if (lower.endsWith('.atlas') || lower.endsWith('.atlas.txt')) {
+          atlasEntries.push({ ...item, path: normPath });
+        } else if (lower.endsWith('.spine')) {
+          spineProjectEntries.push({ ...item, path: normPath });
+        } else if (lower.endsWith('.skel')) {
+          skelEntries.push({ ...item, path: normPath });
         } else if (imgRegex.test(lower)) {
           const url = URL.createObjectURL(item.file);
-          activeUrls.push(url);
-          images.push({ ...item, url });
-        }
-        if (!safeNameRegex.test(item.path) && !junkRegex.test(lower) && !lower.includes('__macosx/')) {
-          badNames.push(item.path);
+          sessionUrls.push(url);
+          imageEntries.push({
+            path: normPath,
+            dir: getDir(normPath),
+            file: item.file,
+            url,
+            imgPromise: null,
+            img: null
+          });
         }
       }
 
-      const sequences = detectSequences(images);
+      // Đọc các file .json hợp lệ của Spine
+      const spineJsons = [];
+      for (const jf of jsonEntries) {
+        try {
+          const text = await jf.file.text();
+          if (runId !== currentRunId) return;
+          const cleanText = text.replace(/^\uFEFF/, '');
+          const data = JSON.parse(cleanText);
+          if (data && typeof data === 'object' && data.skeleton && (data.bones || data.animations || data.slots)) {
+            spineJsons.push({
+              ...jf,
+              dir: getDir(jf.path),
+              baseName: getBaseName(jf.file.name),
+              data
+            });
+          }
+        } catch (_) {}
+      }
+
+      // Đọc các file .atlas
+      const parsedAtlases = [];
+      for (const af of atlasEntries) {
+        try {
+          const text = await af.file.text();
+          if (runId !== currentRunId) return;
+          const atlasName = af.file.name.replace(/\.atlas(\.txt)?$/i, '');
+          parsedAtlases.push({
+            ...af,
+            dir: getDir(af.path),
+            baseName: atlasName,
+            atlas: parseAtlas(text)
+          });
+        } catch (_) {}
+      }
+
+      // Tạo danh sách các mục Spine (gộp .spine và .json cùng tên/thư mục nếu trùng)
+      const spineMap = new Map();
+      const spines = [];
+      let nextId = 1;
+
+      for (const sj of spineJsons) {
+        const key = (sj.dir + sj.baseName).toLowerCase();
+        const animObj = sj.data.animations && typeof sj.data.animations === 'object' ? sj.data.animations : {};
+        const animNames = Object.keys(animObj).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+        const animInfos = animNames.map((name) => ({
+          name,
+          duration: computeAnimationDuration(animObj[name]),
+          data: animObj[name]
+        }));
+
+        // Tìm atlas khớp nhất
+        const atlasMatch = findBestAtlas(sj, parsedAtlases);
+
+        const rec = {
+          id: 'sp_' + (nextId++),
+          name: sj.baseName,
+          dir: sj.dir,
+          type: 'json',
+          path: sj.path,
+          version: sj.data.skeleton.spine || 'N/A',
+          size: sj.file.size,
+          data: sj.data,
+          atlas: atlasMatch ? atlasMatch.atlas : null,
+          atlasPath: atlasMatch ? atlasMatch.path : null,
+          hasSpineFile: false,
+          spinePath: null,
+          animInfos,
+          images: [],
+          sequences: [],
+          badNames: []
+        };
+        spineMap.set(key, rec);
+        spines.push(rec);
+      }
+
+      for (const sp of spineProjectEntries) {
+        const baseName = getBaseName(sp.file.name);
+        const dir = getDir(sp.path);
+        const key = (dir + baseName).toLowerCase();
+        if (spineMap.has(key)) {
+          const existing = spineMap.get(key);
+          existing.hasSpineFile = true;
+          existing.spinePath = sp.path;
+        } else {
+          const rec = {
+            id: 'sp_' + (nextId++),
+            name: baseName,
+            dir,
+            type: 'spine',
+            path: sp.path,
+            version: null,
+            size: sp.file.size,
+            data: null,
+            atlas: null,
+            atlasPath: null,
+            hasSpineFile: true,
+            spinePath: sp.path,
+            animInfos: [],
+            images: [],
+            sequences: [],
+            badNames: []
+          };
+          spineMap.set(key, rec);
+          spines.push(rec);
+        }
+      }
+
+      for (const sk of skelEntries) {
+        const baseName = getBaseName(sk.file.name);
+        const dir = getDir(sk.path);
+        const key = (dir + baseName).toLowerCase();
+        if (!spineMap.has(key)) {
+          const buf = await sk.file.arrayBuffer();
+          if (runId !== currentRunId) return;
+          const headText = new TextDecoder('latin1').decode(new Uint8Array(buf.slice(0, 64)));
+          const m = headText.match(/(\d+\.\d+\.\d+(?:-beta)?)/);
+          const rec = {
+            id: 'sp_' + (nextId++),
+            name: baseName,
+            dir,
+            type: 'skel',
+            path: sk.path,
+            version: m ? m[1] : 'Binary',
+            size: sk.file.size,
+            data: null,
+            atlas: null,
+            atlasPath: null,
+            hasSpineFile: false,
+            spinePath: null,
+            animInfos: [],
+            images: [],
+            sequences: [],
+            badNames: []
+          };
+          spineMap.set(key, rec);
+          spines.push(rec);
+        }
+      }
+
+      // Nếu người dùng chỉ thả ảnh rời (không có .spine/.json/.skel)
+      if (!spines.length && imageEntries.length) {
+        spines.push({
+          id: 'sp_imgs',
+          name: 'Ảnh rời / Chuỗi frame',
+          dir: '',
+          type: 'images',
+          path: '(không có file .spine hoặc .json)',
+          version: null,
+          size: imageEntries.reduce((s, i) => s + i.file.size, 0),
+          data: null,
+          atlas: null,
+          atlasPath: null,
+          hasSpineFile: false,
+          spinePath: null,
+          animInfos: [],
+          images: [],
+          sequences: [],
+          badNames: []
+        });
+      }
+
+      // Gắn từng ảnh về ĐÚNG thư mục Spine sâu nhất khớp với nó
+      const uniqueDirs = Array.from(new Set(spines.map((s) => s.dir))).sort((a, b) => b.length - a.length);
+      for (const img of imageEntries) {
+        let matchedDir = null;
+        for (const d of uniqueDirs) {
+          if (d === '' || img.path.startsWith(d)) {
+            matchedDir = d;
+            break;
+          }
+        }
+        if (matchedDir === null && spines.length === 1) matchedDir = spines[0].dir;
+        for (const s of spines) {
+          if (s.dir === matchedDir) {
+            s.images.push(img);
+            if (!safeNameRegex.test(img.path)) s.badNames.push(img.path);
+          }
+        }
+      }
+
+      for (const s of spines) {
+        s.sequences = detectSequences(s.images);
+      }
+
+      spines.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+      currentSpines = spines;
+      currentJunk = junkFiles;
+
+      if (!spines.length) {
+        showStatus('Không tìm thấy file .json Spine, .spine, .skel hoặc ảnh hợp lệ nào.', 'warn');
+        return;
+      }
+
+      const jsonCount = spines.filter((s) => s.type === 'json').length;
+      const spineOnlyCount = spines.filter((s) => s.type === 'spine').length;
+      const totalAnims = spines.reduce((sum, s) => sum + s.animInfos.length, 0);
       showStatus(
-        'Đã đọc xong ' + entries.length + ' file (' + images.length + ' ảnh, ' + sequences.length + ' chuỗi animation, ' + spineFiles.length + ' file .spine).',
-        'ok'
+        'Đã đọc ' + entries.length + ' file — Tìm thấy ' + spines.length + ' Spine (' +
+        jsonCount + ' có dữ liệu anim JSON với ' + totalAnims + ' anim, ' +
+        spineOnlyCount + ' chỉ có file .spine)' +
+        (junkFiles.length ? ', ' + junkFiles.length + ' file rác.' : '.'),
+        jsonCount > 0 ? 'ok' : (spineOnlyCount > 0 ? 'warn' : 'ok')
       );
 
-      // 1. Animation chuỗi frame
-      if (sequences.length) {
-        const hasMissing = sequences.some((s) => s.missing.length > 0);
-        const card = addCard(
-          'Xem nhanh Animation chuỗi frame (' + sequences.length + ' chuỗi)',
-          hasMissing ? 'Có chuỗi thiếu frame' : 'Đủ frame',
-          hasMissing ? 'err' : 'ok',
-          '<div class="seq-grid" id="seqGrid"></div>'
-        );
-        const seqGrid = card.querySelector('#seqGrid');
-        for (const seq of sequences) {
-          seqGrid.appendChild(buildSequencePlayer(seq));
+      selectedSpineId = spines[0].id;
+      renderWorkspace();
+    }
+
+    function findBestAtlas(sj, parsedAtlases) {
+      if (!parsedAtlases.length) return null;
+      const sameDirSameName = parsedAtlases.find(
+        (a) => a.dir.toLowerCase() === sj.dir.toLowerCase() && a.baseName.toLowerCase() === sj.baseName.toLowerCase()
+      );
+      if (sameDirSameName) return sameDirSameName;
+      const sameDir = parsedAtlases.find((a) => a.dir.toLowerCase() === sj.dir.toLowerCase());
+      if (sameDir) return sameDir;
+      const sameName = parsedAtlases.find((a) => a.baseName.toLowerCase() === sj.baseName.toLowerCase());
+      return sameName || null;
+    }
+
+    function renderWorkspace() {
+      clearPlayer();
+      appRoot.innerHTML = '';
+
+      const ws = el('div', 'workspace');
+
+      // Cột trái: Danh sách Spine
+      const leftPanel = el('div', 'panel');
+      const leftTitle = el('div', 'panel-title');
+      leftTitle.appendChild(el('span', '', 'Danh sách Spine'));
+      leftTitle.appendChild(el('span', 'badge', currentSpines.length + ' mục'));
+      leftPanel.appendChild(leftTitle);
+
+      const listEl = el('div', 'spine-list');
+      for (const sp of currentSpines) {
+        const btn = el('button', 'spine-item' + (sp.id === selectedSpineId ? ' active' : ''));
+        btn.type = 'button';
+
+        const top = el('div', 'spine-item-top');
+        top.appendChild(el('span', 'spine-name', sp.name));
+
+        let badgeText = '';
+        let badgeCls = 'badge';
+        if (sp.type === 'json') {
+          badgeText = sp.hasSpineFile ? '.spine + .json' : '.json';
+          badgeCls = 'badge ok';
+        } else if (sp.type === 'spine') {
+          badgeText = '.spine';
+          badgeCls = 'badge warn';
+        } else if (sp.type === 'skel') {
+          badgeText = '.skel';
+          badgeCls = 'badge warn';
+        } else {
+          badgeText = 'images';
+          badgeCls = 'badge';
         }
+        top.appendChild(el('span', badgeCls, badgeText));
+        btn.appendChild(top);
+
+        let subText = '';
+        if (sp.type === 'json') {
+          subText = sp.animInfos.length + ' animation · Spine ' + sp.version + ' · ' + sp.images.length + ' ảnh';
+        } else if (sp.type === 'spine') {
+          subText = sp.sequences.length + ' chuỗi ảnh · ' + sp.images.length + ' ảnh';
+        } else if (sp.type === 'skel') {
+          subText = 'Spine ' + sp.version + ' · ' + sp.sequences.length + ' chuỗi ảnh';
+        } else {
+          subText = sp.sequences.length + ' chuỗi ảnh · ' + sp.images.length + ' ảnh';
+        }
+        btn.appendChild(el('div', 'spine-sub', subText));
+
+        btn.addEventListener('click', () => {
+          selectedSpineId = sp.id;
+          renderWorkspace();
+        });
+        listEl.appendChild(btn);
+      }
+      leftPanel.appendChild(listEl);
+
+      // Cột phải: Chi tiết Spine đang chọn
+      const rightPanel = el('div', 'panel');
+      const sp = currentSpines.find((s) => s.id === selectedSpineId) || currentSpines[0];
+      if (sp) renderSpineDetail(rightPanel, sp);
+
+      ws.appendChild(leftPanel);
+      ws.appendChild(rightPanel);
+      appRoot.appendChild(ws);
+    }
+
+    function renderSpineDetail(container, sp) {
+      const head = el('div', 'detail-head');
+      const leftHead = el('div');
+      leftHead.appendChild(el('h2', 'detail-name', sp.name));
+      const metaParts = [sp.path, formatSize(sp.size)];
+      if (sp.version) metaParts.push('Spine ' + sp.version);
+      if (sp.atlasPath) metaParts.push('Atlas: ' + sp.atlasPath.split('/').pop());
+      leftHead.appendChild(el('div', 'detail-meta', metaParts.join(' · ')));
+      head.appendChild(leftHead);
+
+      if (sp.type === 'json') {
+        head.appendChild(el('span', 'badge ok', sp.animInfos.length + ' animation'));
+      } else if (sp.type === 'spine') {
+        head.appendChild(el('span', 'badge warn', 'File .spine gốc'));
+      } else if (sp.type === 'skel') {
+        head.appendChild(el('span', 'badge warn', 'File .skel nhị phân'));
+      }
+      container.appendChild(head);
+
+      if (sp.type === 'json') {
+        const hasAtlas = !!sp.atlas;
+        if (!hasAtlas && sp.images.length > 0) {
+          container.appendChild(el(
+            'div',
+            'notice-box info',
+            'Chưa tìm thấy file .atlas đi kèm — đang ghép ảnh trực tiếp từ thư mục images/ theo tên attachment. Nếu muốn vị trí cắt ảnh chuẩn nhất, hãy kèm file .atlas.'
+          ));
+        } else if (!hasAtlas && sp.images.length === 0) {
+          container.appendChild(el(
+            'div',
+            'notice-box',
+            'Chưa có file ảnh (.png) hoặc .atlas đi kèm. Vẫn hiển thị đầy đủ danh sách tên animation trong file .json.'
+          ));
+        }
+        renderJsonPlayer(container, sp);
+      } else if (sp.type === 'spine') {
+        container.appendChild(el(
+          'div',
+          'notice-box',
+          'File .spine là định dạng nhị phân độc quyền nên trình duyệt không đọc được tên các animation gốc và không thể phát animation ghép bên trong .spine. Để hiện đủ tên anim và phát từng anim tại đây, hãy xuất kèm .json + .atlas (cùng thư mục images/) từ phần mềm Spine. Phía dưới là các chuỗi ảnh nằm riêng trong thư mục của Spine này để bạn xem nhanh từng frame.'
+        ));
+        renderSequenceBrowser(container, sp);
+      } else if (sp.type === 'skel') {
+        container.appendChild(el(
+          'div',
+          'notice-box',
+          'File .skel là định dạng nhị phân — để liệt kê tên anim và phát trực tiếp tại đây, hãy xuất dạng .json + .atlas từ phần mềm Spine. Phía dưới là các chuỗi ảnh nằm riêng trong thư mục của file này.'
+        ));
+        renderSequenceBrowser(container, sp);
+      } else {
+        renderSequenceBrowser(container, sp);
       }
 
-      // 2. File .json xuất từ Spine
-      for (const jf of jsonFiles) {
-        await inspectSpineJson(jf, runId);
-        if (runId !== currentRunId) return;
+      // Phần phụ: Cảnh báo file rác / tên file & xem trước ảnh thuộc riêng Spine này
+      const relatedJunk = currentJunk.filter((j) => sp.dir === '' || j.path.startsWith(sp.dir));
+      if (relatedJunk.length || sp.badNames.length) {
+        const det = el('details');
+        det.open = false;
+        det.appendChild(el('summary', '', 'Cảnh báo file rác / tên file (' + (relatedJunk.length + sp.badNames.length) + ')'));
+        const ul = el('ul', 'warn-list');
+        for (const j of relatedJunk) ul.appendChild(el('li', '', 'File rác: ' + j.path + ' (' + formatSize(j.file.size) + ')'));
+        for (const b of sp.badNames) ul.appendChild(el('li', '', 'Tên có ký tự đặc biệt/dấu cách: ' + b));
+        det.appendChild(ul);
+        container.appendChild(det);
       }
 
-      // 3. Tổng quan cấu trúc
-      const totalBytes = entries.reduce((s, e) => s + e.file.size, 0);
-      const status = (spineFiles.length === 0 && jsonFiles.length === 0 && images.length === 0)
-        ? 'err'
-        : (junkFiles.length || badNames.length ? 'warn' : 'ok');
-      const statusText = (spineFiles.length === 0 && jsonFiles.length === 0 && images.length === 0)
-        ? 'Không tìm thấy dữ liệu hợp lệ'
-        : (junkFiles.length || badNames.length ? 'Có cảnh báo' : 'Hợp lệ');
-
-      addCard('Tổng quan cấu trúc', statusText, status, `
-        <div class="grid">
-          <div class="stat"><div class="label">File .spine</div><div class="value">${spineFiles.length}</div></div>
-          <div class="stat"><div class="label">Chuỗi animation</div><div class="value">${sequences.length}</div></div>
-          <div class="stat"><div class="label">Tổng số ảnh</div><div class="value">${images.length}</div></div>
-          <div class="stat"><div class="label">File rác</div><div class="value">${junkFiles.length}</div></div>
-          <div class="stat"><div class="label">Tổng dung lượng</div><div class="value">${formatSize(totalBytes)}</div></div>
-        </div>
-        ${spineFiles.length ? '<ul class="list">' + spineFiles.map((s) => '<li><code>' + escapeHtml(s.path) + '</code> (' + formatSize(s.file.size) + ')</li>').join('') + '</ul>' : ''}
-        <p class="note">File <code>.spine</code> là nhị phân độc quyền nên trình duyệt chỉ phát được các <strong>chuỗi ảnh frame</strong>. Muốn xem đầy đủ chuyển động xương của file <code>.spine</code>, hãy mở bằng Spine Trial hoặc xuất kèm <code>.json</code> + <code>.atlas</code>.</p>
-      `);
-
-      // 4. Cảnh báo file rác & tên file
-      if (junkFiles.length || badNames.length) {
-        let html = '<ul class="list">';
-        for (const j of junkFiles) {
-          html += '<li>File rác hệ thống: <code>' + escapeHtml(j.path) + '</code> (' + formatSize(j.file.size) + ') — nên xóa trước khi gửi/build.</li>';
-        }
-        for (const b of badNames) {
-          html += '<li>Tên file có ký tự đặc biệt/khoảng trắng: <code>' + escapeHtml(b) + '</code></li>';
-        }
-        html += '</ul>';
-        addCard('Cảnh báo cần xử lý', (junkFiles.length + badNames.length) + ' mục', 'warn', html);
-      }
-
-      // 5. Xem trước toàn bộ ảnh
-      if (images.length) {
-        const card = addCard('Tất cả hình ảnh (' + images.length + ')', 'images/', 'ok', '<div class="gallery" id="gallery"></div>');
-        const gallery = card.querySelector('#gallery');
-        const sortedImgs = [...images].sort((a, b) => a.file.name.localeCompare(b.file.name, undefined, { numeric: true }));
-
-        for (const imgItem of sortedImgs) {
-          const div = document.createElement('div');
-          div.className = 'thumb';
-          div.innerHTML = '<img src="' + imgItem.url + '" alt="' + escapeHtml(imgItem.file.name) + '" /><div class="name">' + escapeHtml(imgItem.file.name) + '</div><div class="meta">' + formatSize(imgItem.file.size) + '</div>';
-          gallery.appendChild(div);
-
-          const imgEl = div.querySelector('img');
-          imgEl.onload = () => {
-            div.querySelector('.meta').textContent = imgEl.naturalWidth + '×' + imgEl.naturalHeight + ' · ' + formatSize(imgItem.file.size);
+      if (sp.images.length) {
+        const det = el('details');
+        det.appendChild(el('summary', '', 'Tất cả hình ảnh thuộc Spine này (' + sp.images.length + ')'));
+        const gal = el('div', 'gallery');
+        const sorted = [...sp.images].sort((a, b) => a.file.name.localeCompare(b.file.name, undefined, { numeric: true }));
+        for (const item of sorted) {
+          const card = el('div', 'thumb');
+          const img = el('img');
+          img.src = item.url;
+          img.alt = item.file.name;
+          const nameDiv = el('div', 'thumb-name', item.file.name);
+          const metaDiv = el('div', 'thumb-meta', formatSize(item.file.size));
+          img.onload = () => {
+            metaDiv.textContent = img.naturalWidth + 'x' + img.naturalHeight;
           };
+          card.appendChild(img);
+          card.appendChild(nameDiv);
+          card.appendChild(metaDiv);
+          gal.appendChild(card);
         }
+        det.appendChild(gal);
+        container.appendChild(det);
       }
     }
 
+    // ---------- TRÌNH PHÁT CHUỖI ẢNH (cho Spine chỉ có .spine / ảnh) ----------
+    function renderSequenceBrowser(container, sp) {
+      if (!sp.sequences.length) {
+        container.appendChild(el('div', 'empty-msg', 'Không tìm thấy chuỗi ảnh frame nào trong thư mục của Spine này.'));
+        return;
+      }
+
+      const layout = el('div', 'player-layout');
+      const leftCol = el('div');
+      const stage = el('div', 'stage bg-checker');
+      const imgEl = el('img');
+      stage.appendChild(imgEl);
+      leftCol.appendChild(stage);
+
+      const controls = el('div', 'controls');
+      const playBtn = el('button', 'btn small', 'Tạm dừng');
+      playBtn.type = 'button';
+      const prevBtn = el('button', 'btn secondary small', '<');
+      prevBtn.type = 'button';
+      const nextBtn = el('button', 'btn secondary small', '>');
+      nextBtn.type = 'button';
+      const fpsLabel = el('span', '', 'FPS:');
+      const fpsSel = el('select');
+      for (const v of [8, 12, 15, 24, 30, 60]) {
+        const opt = el('option', '', String(v));
+        opt.value = String(v);
+        if (v === 24) opt.selected = true;
+        fpsSel.appendChild(opt);
+      }
+      const loopLabel = el('label');
+      loopLabel.style.display = 'inline-flex';
+      loopLabel.style.alignItems = 'center';
+      loopLabel.style.gap = '4px';
+      loopLabel.style.cursor = 'pointer';
+      const loopChk = el('input');
+      loopChk.type = 'checkbox';
+      loopChk.checked = true;
+      loopLabel.appendChild(loopChk);
+      loopLabel.appendChild(el('span', '', 'Lặp'));
+
+      controls.appendChild(playBtn);
+      controls.appendChild(prevBtn);
+      controls.appendChild(nextBtn);
+      controls.appendChild(fpsLabel);
+      controls.appendChild(fpsSel);
+      controls.appendChild(loopLabel);
+      controls.appendChild(createBgDots(stage));
+      leftCol.appendChild(controls);
+
+      const scrub = el('input', 'scrub');
+      scrub.type = 'range';
+      scrub.min = '0';
+      scrub.value = '0';
+      leftCol.appendChild(scrub);
+
+      const timeRow = el('div', 'time-row');
+      const frameNameEl = el('span');
+      const framePosEl = el('span');
+      timeRow.appendChild(frameNameEl);
+      timeRow.appendChild(framePosEl);
+      leftCol.appendChild(timeRow);
+
+      // Cột danh sách chuỗi ảnh
+      const animSide = el('div', 'anim-side');
+      animSide.appendChild(el('div', 'anim-side-title', 'Chuỗi ảnh trong thư mục (' + sp.sequences.length + ')'));
+      const animList = el('div', 'anim-btn-list');
+      animSide.appendChild(animList);
+
+      let activeSeqIdx = 0;
+      let frameIdx = 0;
+      let playing = true;
+      let timer = null;
+
+      function stopTimer() {
+        if (timer) {
+          clearInterval(timer);
+          timer = null;
+        }
+      }
+
+      function renderFrame() {
+        const seq = sp.sequences[activeSeqIdx];
+        if (!seq || !seq.frames.length) return;
+        const f = seq.frames[frameIdx];
+        imgEl.src = f.url;
+        scrub.max = String(seq.frames.length - 1);
+        scrub.value = String(frameIdx);
+        frameNameEl.textContent = f.name + (seq.missing.length ? ' (thiếu: ' + seq.missing.join(', ') + ')' : '');
+        framePosEl.textContent = (frameIdx + 1) + '/' + seq.frames.length;
+      }
+
+      function startTimer() {
+        stopTimer();
+        if (!playing) return;
+        const seq = sp.sequences[activeSeqIdx];
+        if (!seq || seq.frames.length <= 1) return;
+        const fps = parseInt(fpsSel.value, 10) || 24;
+        timer = setInterval(() => {
+          if (frameIdx < seq.frames.length - 1) {
+            frameIdx++;
+          } else if (loopChk.checked) {
+            frameIdx = 0;
+          } else {
+            playing = false;
+            stopTimer();
+            playBtn.textContent = 'Phát';
+            return;
+          }
+          renderFrame();
+        }, Math.max(16, Math.round(1000 / fps)));
+      }
+
+      function selectSeq(i) {
+        activeSeqIdx = i;
+        frameIdx = 0;
+        playing = true;
+        playBtn.textContent = 'Tạm dừng';
+        const seq = sp.sequences[i];
+        seq.frames.forEach((f) => { const pre = new Image(); pre.src = f.url; });
+        Array.from(animList.children).forEach((b, bi) => {
+          b.className = 'anim-btn' + (bi === i ? ' active' : '');
+        });
+        renderFrame();
+        startTimer();
+      }
+
+      sp.sequences.forEach((seq, idx) => {
+        const b = el('button', 'anim-btn' + (idx === 0 ? ' active' : ''));
+        b.type = 'button';
+        b.appendChild(el('span', 'anim-btn-name', seq.prefix + '* (' + seq.minLabel + '-' + seq.maxLabel + ')'));
+        const meta = el('span', 'anim-btn-meta', seq.missing.length ? 'Thiếu ' + seq.missing.length : seq.frames.length + 'f');
+        if (seq.missing.length) meta.style.color = '#fca5a5';
+        b.appendChild(meta);
+        b.addEventListener('click', () => selectSeq(idx));
+        animList.appendChild(b);
+      });
+
+      playBtn.addEventListener('click', () => {
+        const seq = sp.sequences[activeSeqIdx];
+        playing = !playing;
+        if (playing && seq && frameIdx >= seq.frames.length - 1 && !loopChk.checked) frameIdx = 0;
+        playBtn.textContent = playing ? 'Tạm dừng' : 'Phát';
+        if (playing) { renderFrame(); startTimer(); } else stopTimer();
+      });
+      prevBtn.addEventListener('click', () => {
+        const seq = sp.sequences[activeSeqIdx];
+        if (!seq) return;
+        playing = false; stopTimer(); playBtn.textContent = 'Phát';
+        frameIdx = (frameIdx - 1 + seq.frames.length) % seq.frames.length;
+        renderFrame();
+      });
+      nextBtn.addEventListener('click', () => {
+        const seq = sp.sequences[activeSeqIdx];
+        if (!seq) return;
+        playing = false; stopTimer(); playBtn.textContent = 'Phát';
+        frameIdx = (frameIdx + 1) % seq.frames.length;
+        renderFrame();
+      });
+      scrub.addEventListener('input', () => {
+        playing = false; stopTimer(); playBtn.textContent = 'Phát';
+        frameIdx = parseInt(scrub.value, 10) || 0;
+        renderFrame();
+      });
+      fpsSel.addEventListener('change', () => { if (playing) startTimer(); });
+
+      layout.appendChild(leftCol);
+      layout.appendChild(animSide);
+      container.appendChild(layout);
+
+      selectSeq(0);
+      stopActivePlayer = stopTimer;
+    }
+
+    // ---------- TRÌNH PHÁT SPINE JSON (KHÔNG VẼ XƯƠNG) ----------
+    function renderJsonPlayer(container, sp) {
+      if (!sp.animInfos.length) {
+        container.appendChild(el('div', 'empty-msg', 'File .json này không có animation nào.'));
+        return;
+      }
+
+      const layout = el('div', 'player-layout');
+      const leftCol = el('div');
+      const stage = el('div', 'stage bg-checker');
+      const canvas = el('canvas');
+      stage.appendChild(canvas);
+      leftCol.appendChild(stage);
+
+      const controls = el('div', 'controls');
+      const playBtn = el('button', 'btn small', 'Tạm dừng');
+      playBtn.type = 'button';
+      const speedLabel = el('span', '', 'Tốc độ:');
+      const speedSel = el('select');
+      for (const s of [0.25, 0.5, 1, 1.5, 2]) {
+        const opt = el('option', '', s + 'x');
+        opt.value = String(s);
+        if (s === 1) opt.selected = true;
+        speedSel.appendChild(opt);
+      }
+      const loopLabel = el('label');
+      loopLabel.style.display = 'inline-flex';
+      loopLabel.style.alignItems = 'center';
+      loopLabel.style.gap = '4px';
+      loopLabel.style.cursor = 'pointer';
+      const loopChk = el('input');
+      loopChk.type = 'checkbox';
+      loopChk.checked = true;
+      loopLabel.appendChild(loopChk);
+      loopLabel.appendChild(el('span', '', 'Lặp'));
+
+      controls.appendChild(playBtn);
+      controls.appendChild(speedLabel);
+      controls.appendChild(speedSel);
+      controls.appendChild(loopLabel);
+      controls.appendChild(createBgDots(stage));
+      leftCol.appendChild(controls);
+
+      const scrub = el('input', 'scrub');
+      scrub.type = 'range';
+      scrub.min = '0';
+      scrub.max = '1000';
+      scrub.value = '0';
+      leftCol.appendChild(scrub);
+
+      const timeRow = el('div', 'time-row');
+      const animLabelEl = el('span');
+      const timeTextEl = el('span');
+      timeRow.appendChild(animLabelEl);
+      timeRow.appendChild(timeTextEl);
+      leftCol.appendChild(timeRow);
+
+      // Cột danh sách tên animation trong Spine
+      const animSide = el('div', 'anim-side');
+      animSide.appendChild(el('div', 'anim-side-title', 'Animation trong Spine (' + sp.animInfos.length + ')'));
+      const animList = el('div', 'anim-btn-list');
+      animSide.appendChild(animList);
+
+      layout.appendChild(leftCol);
+      layout.appendChild(animSide);
+      container.appendChild(layout);
+
+      const imageIndex = buildImageLookup(sp.images);
+      let destroyed = false;
+      let rafId = null;
+      let lastTs = 0;
+      let playing = true;
+      let curTime = 0;
+      let activeIdx = 0;
+      let ready = false;
+      let autoView = null;
+      let loadedPages = new Map();
+      let loadedLoose = new Map();
+
+      const ctx = canvas.getContext('2d');
+
+      function resizeCanvas() {
+        const dpr = window.devicePixelRatio || 1;
+        const rect = stage.getBoundingClientRect();
+        const w = Math.max(100, Math.round(rect.width));
+        const h = Math.max(100, Math.round(rect.height));
+        if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+          canvas.width = Math.round(w * dpr);
+          canvas.height = Math.round(h * dpr);
+        }
+        return { w, h, dpr };
+      }
+
+      async function prepareTextures() {
+        if (sp.atlas) {
+          for (const page of sp.atlas.pages) {
+            const match = findImageEntry(imageIndex, page.name);
+            if (match) {
+              const imgEl = await ensureLoadedImage(match);
+              if (destroyed) return;
+              if (imgEl) loadedPages.set(page.name, imgEl);
+            }
+          }
+        }
+        // Luôn nạp sẵn map ảnh rời để làm fallback khi thiếu atlas
+        for (const item of sp.images) {
+          const imgEl = await ensureLoadedImage(item);
+          if (destroyed) return;
+          if (imgEl) {
+            const noExt = getBaseName(item.file.name).toLowerCase();
+            if (!loadedLoose.has(noExt)) loadedLoose.set(noExt, imgEl);
+          }
+        }
+        ready = true;
+        autoView = computeAutoView(sp, loadedPages, loadedLoose, sp.animInfos[activeIdx]);
+        drawCurrentFrame();
+      }
+
+      function drawCurrentFrame() {
+        const { w, h, dpr } = resizeCanvas();
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, w, h);
+
+        const animInfo = sp.animInfos[activeIdx];
+        if (!animInfo) return;
+
+        if (!ready) {
+          ctx.fillStyle = '#94a3b8';
+          ctx.font = '13px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('Đang tải texture...', w / 2, h / 2);
+          return;
+        }
+
+        const view = autoView || { cx: 0, cy: 0, bw: 200, bh: 200 };
+        const scale = Math.min((w * 0.82) / Math.max(10, view.bw), (h * 0.82) / Math.max(10, view.bh));
+        const originX = w / 2 - view.cx * scale;
+        const originY = h / 2 + view.cy * scale;
+
+        const drawn = drawSkeletonFrame(ctx, sp.data, animInfo.data, curTime, sp.atlas, loadedPages, loadedLoose, originX, originY, scale, dpr);
+        if (drawn === 0 && sp.images.length === 0) {
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx.fillStyle = '#94a3b8';
+          ctx.font = '13px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('Chưa có ảnh (.png) để vẽ animation "' + animInfo.name + '"', w / 2, h / 2);
+        }
+
+        const dur = Math.max(0.001, animInfo.duration);
+        scrub.value = String(Math.round((Math.min(curTime, dur) / dur) * 1000));
+        animLabelEl.textContent = animInfo.name;
+        timeTextEl.textContent = curTime.toFixed(2) + 's / ' + animInfo.duration.toFixed(2) + 's';
+      }
+
+      function tick(ts) {
+        if (destroyed) return;
+        if (!lastTs) lastTs = ts;
+        const dt = Math.min(0.1, (ts - lastTs) / 1000);
+        lastTs = ts;
+
+        const animInfo = sp.animInfos[activeIdx];
+        if (playing && animInfo && animInfo.duration > 0) {
+          const speed = parseFloat(speedSel.value) || 1;
+          curTime += dt * speed;
+          if (curTime >= animInfo.duration) {
+            if (loopChk.checked) {
+              curTime = curTime % animInfo.duration;
+            } else {
+              curTime = animInfo.duration;
+              playing = false;
+              playBtn.textContent = 'Phát';
+            }
+          }
+        }
+        drawCurrentFrame();
+        rafId = requestAnimationFrame(tick);
+      }
+
+      function selectAnim(idx) {
+        activeIdx = idx;
+        curTime = 0;
+        lastTs = 0;
+        playing = true;
+        playBtn.textContent = 'Tạm dừng';
+        Array.from(animList.children).forEach((b, bi) => {
+          b.className = 'anim-btn' + (bi === idx ? ' active' : '');
+        });
+        if (ready) {
+          autoView = computeAutoView(sp, loadedPages, loadedLoose, sp.animInfos[activeIdx]);
+        }
+        drawCurrentFrame();
+      }
+
+      sp.animInfos.forEach((info, idx) => {
+        const b = el('button', 'anim-btn' + (idx === 0 ? ' active' : ''));
+        b.type = 'button';
+        b.appendChild(el('span', 'anim-btn-name', info.name));
+        b.appendChild(el('span', 'anim-btn-meta', info.duration.toFixed(2) + 's'));
+        b.addEventListener('click', () => selectAnim(idx));
+        animList.appendChild(b);
+      });
+
+      playBtn.addEventListener('click', () => {
+        const animInfo = sp.animInfos[activeIdx];
+        playing = !playing;
+        if (playing && animInfo && curTime >= animInfo.duration && !loopChk.checked) curTime = 0;
+        lastTs = 0;
+        playBtn.textContent = playing ? 'Tạm dừng' : 'Phát';
+      });
+      scrub.addEventListener('input', () => {
+        const animInfo = sp.animInfos[activeIdx];
+        if (!animInfo) return;
+        playing = false;
+        playBtn.textContent = 'Phát';
+        curTime = (parseInt(scrub.value, 10) / 1000) * Math.max(0, animInfo.duration);
+        drawCurrentFrame();
+      });
+
+      selectAnim(0);
+      prepareTextures();
+      rafId = requestAnimationFrame(tick);
+
+      stopActivePlayer = () => {
+        destroyed = true;
+        if (rafId !== null) cancelAnimationFrame(rafId);
+      };
+    }
+
+    function createBgDots(stage) {
+      const wrap = el('span', 'bg-dots');
+      wrap.title = 'Đổi màu nền';
+      const opts = [
+        ['bg-checker', 'repeating-conic-gradient(#475569 0% 25%, #0f172a 0% 50%) 50% / 8px 8px'],
+        ['bg-dark', '#000000'],
+        ['bg-gray', '#64748b'],
+        ['bg-light', '#ffffff']
+      ];
+      opts.forEach(([cls, bg], idx) => {
+        const dot = el('button', 'bg-dot' + (idx === 0 ? ' active' : ''));
+        dot.type = 'button';
+        dot.style.background = bg;
+        dot.addEventListener('click', () => {
+          stage.className = 'stage ' + cls;
+          Array.from(wrap.children).forEach((d) => d.classList.remove('active'));
+          dot.classList.add('active');
+        });
+        wrap.appendChild(dot);
+      });
+      return wrap;
+    }
+
+    // ---------- TIỆN ÍCH SEQUENCE ----------
     function detectSequences(images) {
       const groups = {};
       for (const item of images) {
-        const lastSlash = item.path.lastIndexOf('/');
-        const dir = lastSlash >= 0 ? item.path.slice(0, lastSlash + 1) : '';
-        const base = item.file.name.replace(/\.[^.]+$/, '');
+        const dir = getDir(item.path);
+        const base = getBaseName(item.file.name);
         const m = base.match(/^(.*?)(\d+)$/);
         if (!m) continue;
         const prefix = m[1];
@@ -596,13 +1488,13 @@
       }
       return Object.values(groups)
         .filter((g) => g.frames.length >= 2)
-        .sort((a, b) => a.prefix.localeCompare(b.prefix))
+        .sort((a, b) => a.prefix.localeCompare(b.prefix, undefined, { numeric: true }))
         .map((g) => {
           const byNum = new Map();
           for (const f of g.frames) {
             if (!byNum.has(f.num)) byNum.set(f.num, f);
           }
-          const frames = [...byNum.values()].sort((a, b) => a.num - b.num);
+          const frames = Array.from(byNum.values()).sort((a, b) => a.num - b.num);
           const min = frames[0].num;
           const max = frames[frames.length - 1].num;
           const missing = [];
@@ -619,193 +1511,466 @@
         });
     }
 
-    function buildSequencePlayer(seq) {
-      const box = document.createElement('div');
-      box.className = 'seq-box';
-      const missingHtml = seq.missing.length
-        ? '<span class="badge err">Thiếu: ' + escapeHtml(seq.missing.join(', ')) + '</span>'
-        : '<span class="badge ok">' + seq.frames.length + ' frame ✓</span>';
+    // ---------- TIỆN ÍCH ATLAS & SPINE JSON ----------
+    function parseAtlas(text) {
+      const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/);
+      const pages = [];
+      const regions = {};
+      let currentPage = null;
+      let currentRegion = null;
 
-      box.innerHTML = `
-        <div class="seq-head">
-          <strong>${escapeHtml(seq.prefix)}* (${escapeHtml(seq.minLabel)} → ${escapeHtml(seq.maxLabel)})</strong>
-          ${missingHtml}
-        </div>
-        <div class="seq-stage bg-checker">
-          <img alt="${escapeHtml(seq.prefix)}" />
-        </div>
-        <div class="seq-controls">
-          <button type="button" class="btn play-btn">⏸ Tạm dừng</button>
-          <button type="button" class="btn secondary prev-btn" title="Frame trước">◀</button>
-          <button type="button" class="btn secondary next-btn" title="Frame sau">▶</button>
-          <label>FPS:
-            <select class="fps-sel" style="background:#1e293b;color:#f1f5f9;border:1px solid #334155;border-radius:6px;padding:3px 6px;">
-              <option value="8">8</option>
-              <option value="12">12</option>
-              <option value="15">15</option>
-              <option value="24" selected>24</option>
-              <option value="30">30</option>
-              <option value="60">60</option>
-            </select>
-          </label>
-          <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
-            <input type="checkbox" class="loop-chk" checked /> Lặp
-          </label>
-          <span class="bg-dots" title="Đổi màu nền">
-            <button type="button" class="bg-dot active" data-bg="bg-checker" style="background:repeating-conic-gradient(#475569 0% 25%, #0f172a 0% 50%) 50% / 8px 8px;"></button>
-            <button type="button" class="bg-dot" data-bg="bg-dark" style="background:#000;"></button>
-            <button type="button" class="bg-dot" data-bg="bg-gray" style="background:#64748b;"></button>
-            <button type="button" class="bg-dot" data-bg="bg-light" style="background:#fff;"></button>
-          </span>
-        </div>
-        <input type="range" class="seq-scrub" min="0" max="${seq.frames.length - 1}" value="0" />
-        <div class="seq-meta">
-          <span class="frame-name"></span>
-          <span class="frame-pos"></span>
-        </div>
-      `;
-
-      seq.frames.forEach((f) => { const pre = new Image(); pre.src = f.url; });
-
-      const stage = box.querySelector('.seq-stage');
-      const imgEl = box.querySelector('img');
-      const playBtn = box.querySelector('.play-btn');
-      const prevBtn = box.querySelector('.prev-btn');
-      const nextBtn = box.querySelector('.next-btn');
-      const fpsSel = box.querySelector('.fps-sel');
-      const loopChk = box.querySelector('.loop-chk');
-      const scrub = box.querySelector('.seq-scrub');
-      const frameNameEl = box.querySelector('.frame-name');
-      const framePosEl = box.querySelector('.frame-pos');
-
-      let idx = 0;
-      let playing = true;
-      let timer = null;
-
-      function renderFrame() {
-        const f = seq.frames[idx];
-        imgEl.src = f.url;
-        scrub.value = idx;
-        frameNameEl.textContent = f.name;
-        framePosEl.textContent = (idx + 1) + '/' + seq.frames.length;
-      }
-
-      function stopTimer() {
-        if (timer) { clearInterval(timer); timer = null; }
-      }
-
-      function startTimer() {
-        stopTimer();
-        if (!playing) return;
-        const fps = parseInt(fpsSel.value, 10) || 24;
-        timer = setInterval(() => {
-          if (idx < seq.frames.length - 1) {
-            idx++;
-          } else if (loopChk.checked) {
-            idx = 0;
-          } else {
-            playing = false;
-            stopTimer();
-            playBtn.textContent = '▶ Phát';
-            return;
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line) {
+          currentPage = null;
+          currentRegion = null;
+          continue;
+        }
+        const colonIdx = line.indexOf(':');
+        if (!currentPage) {
+          currentPage = { name: line, width: 0, height: 0 };
+          pages.push(currentPage);
+          continue;
+        }
+        if (colonIdx === -1) {
+          currentRegion = {
+            name: line,
+            page: currentPage,
+            x: 0, y: 0, w: 0, h: 0,
+            origW: 0, origH: 0,
+            offX: 0, offY: 0,
+            rotate: 0,
+            index: -1
+          };
+          if (!regions[line]) regions[line] = currentRegion;
+          continue;
+        }
+        const key = line.slice(0, colonIdx).trim().toLowerCase();
+        const val = line.slice(colonIdx + 1).trim();
+        if (!currentRegion) {
+          if (key === 'size') {
+            const nums = val.split(',').map((s) => parseInt(s.trim(), 10) || 0);
+            if (nums.length >= 2) {
+              currentPage.width = nums[0];
+              currentPage.height = nums[1];
+            }
           }
-          renderFrame();
-        }, Math.max(16, Math.round(1000 / fps)));
+        } else {
+          if (key === 'bounds') {
+            const n = val.split(',').map((s) => parseInt(s.trim(), 10) || 0);
+            if (n.length >= 4) {
+              currentRegion.x = n[0]; currentRegion.y = n[1];
+              currentRegion.w = n[2]; currentRegion.h = n[3];
+              if (!currentRegion.origW) { currentRegion.origW = n[2]; currentRegion.origH = n[3]; }
+            }
+          } else if (key === 'offsets') {
+            const n = val.split(',').map((s) => parseInt(s.trim(), 10) || 0);
+            if (n.length >= 4) {
+              currentRegion.offX = n[0]; currentRegion.offY = n[1];
+              currentRegion.origW = n[2]; currentRegion.origH = n[3];
+            }
+          } else if (key === 'xy') {
+            const n = val.split(',').map((s) => parseInt(s.trim(), 10) || 0);
+            if (n.length >= 2) { currentRegion.x = n[0]; currentRegion.y = n[1]; }
+          } else if (key === 'size') {
+            const n = val.split(',').map((s) => parseInt(s.trim(), 10) || 0);
+            if (n.length >= 2) {
+              currentRegion.w = n[0]; currentRegion.h = n[1];
+              if (!currentRegion.origW) { currentRegion.origW = n[0]; currentRegion.origH = n[1]; }
+            }
+          } else if (key === 'orig') {
+            const n = val.split(',').map((s) => parseInt(s.trim(), 10) || 0);
+            if (n.length >= 2) { currentRegion.origW = n[0]; currentRegion.origH = n[1]; }
+          } else if (key === 'offset') {
+            const n = val.split(',').map((s) => parseInt(s.trim(), 10) || 0);
+            if (n.length >= 2) { currentRegion.offX = n[0]; currentRegion.offY = n[1]; }
+          } else if (key === 'rotate') {
+            if (val.toLowerCase() === 'true') currentRegion.rotate = 90;
+            else if (val.toLowerCase() === 'false') currentRegion.rotate = 0;
+            else currentRegion.rotate = parseInt(val, 10) || 0;
+          } else if (key === 'index') {
+            currentRegion.index = parseInt(val, 10);
+          }
+        }
       }
+      return { pages, regions };
+    }
 
-      playBtn.onclick = () => {
-        playing = !playing;
-        if (playing && idx >= seq.frames.length - 1 && !loopChk.checked) idx = 0;
-        playBtn.textContent = playing ? '⏸ Tạm dừng' : '▶ Phát';
-        if (playing) { renderFrame(); startTimer(); } else stopTimer();
-      };
+    function findAtlasRegion(atlas, attName, attPath) {
+      if (!atlas) return null;
+      const candidates = [attPath, attName].filter(Boolean);
+      for (const c of candidates) {
+        if (atlas.regions[c]) return atlas.regions[c];
+        const noExt = c.replace(/\.(png|jpg|jpeg|webp)$/i, '');
+        if (atlas.regions[noExt]) return atlas.regions[noExt];
+        const shortName = noExt.split('/').pop();
+        if (atlas.regions[shortName]) return atlas.regions[shortName];
+      }
+      const lowerKeys = Object.keys(atlas.regions);
+      for (const c of candidates) {
+        const target = c.replace(/\.(png|jpg|jpeg|webp)$/i, '').split('/').pop().toLowerCase();
+        const found = lowerKeys.find((k) => k.split('/').pop().toLowerCase() === target);
+        if (found) return atlas.regions[found];
+      }
+      return null;
+    }
 
-      prevBtn.onclick = () => {
-        playing = false; stopTimer(); playBtn.textContent = '▶ Phát';
-        idx = (idx - 1 + seq.frames.length) % seq.frames.length;
-        renderFrame();
-      };
+    function buildImageLookup(images) {
+      const byName = new Map();
+      const byPath = new Map();
+      for (const img of images) {
+        byName.set(img.file.name.toLowerCase(), img);
+        byPath.set(img.path.toLowerCase(), img);
+      }
+      return { byName, byPath };
+    }
 
-      nextBtn.onclick = () => {
-        playing = false; stopTimer(); playBtn.textContent = '▶ Phát';
-        idx = (idx + 1) % seq.frames.length;
-        renderFrame();
-      };
+    function findImageEntry(index, pageName) {
+      const low = String(pageName).replace(/\\/g, '/').toLowerCase();
+      if (index.byPath.has(low)) return index.byPath.get(low);
+      const base = low.split('/').pop();
+      return index.byName.get(base) || null;
+    }
 
-      scrub.oninput = () => {
-        playing = false; stopTimer(); playBtn.textContent = '▶ Phát';
-        idx = parseInt(scrub.value, 10) || 0;
-        renderFrame();
-      };
-
-      fpsSel.onchange = () => { if (playing) startTimer(); };
-
-      box.querySelectorAll('.bg-dot').forEach((dot) => {
-        dot.onclick = () => {
-          stage.className = 'seq-stage ' + dot.dataset.bg;
-          box.querySelectorAll('.bg-dot').forEach((d) => d.classList.remove('active'));
-          dot.classList.add('active');
+    function ensureLoadedImage(entry) {
+      if (entry.img) return Promise.resolve(entry.img);
+      if (entry.imgPromise) return entry.imgPromise;
+      entry.imgPromise = new Promise((resolve) => {
+        const im = new Image();
+        im.onload = () => {
+          entry.img = im;
+          resolve(im);
         };
+        im.onerror = () => resolve(null);
+        im.src = entry.url;
       });
-
-      renderFrame();
-      startTimer();
-      activeCleanups.push(stopTimer);
-      return box;
+      return entry.imgPromise;
     }
 
-    async function inspectSpineJson(fileItem, runId) {
-      try {
-        const text = await fileItem.file.text();
-        if (runId !== currentRunId) return;
-        const data = JSON.parse(text);
-        if (!data || !data.skeleton) return;
-        const animEntries = Object.entries(data.animations || {});
-        const rows = animEntries.map(([name, anim]) => {
-          const dur = estimateDuration(anim);
-          return '<tr><td><code>' + escapeHtml(name) + '</code></td><td>~' + dur.toFixed(2) + 's</td></tr>';
-        }).join('');
-        addCard(
-          'Animation trong ' + escapeHtml(fileItem.file.name),
-          'Spine ' + escapeHtml(data.skeleton.spine || 'N/A'),
-          'ok',
-          animEntries.length
-            ? '<table class="anim-table"><thead><tr><th>Tên animation</th><th>Thời lượng (ước tính)</th></tr></thead><tbody>' + rows + '</tbody></table>'
-            : '<p class="note">File JSON không có animation nào.</p>'
-        );
-      } catch (_) {}
-    }
-
-    function estimateDuration(obj) {
+    function computeAnimationDuration(obj) {
       let max = 0;
       if (!obj || typeof obj !== 'object') return 0;
       if (Array.isArray(obj)) {
         for (const item of obj) {
           if (item && typeof item.time === 'number' && item.time > max) max = item.time;
-          const sub = estimateDuration(item);
+          const sub = computeAnimationDuration(item);
           if (sub > max) max = sub;
         }
       } else {
         for (const val of Object.values(obj)) {
-          const sub = estimateDuration(val);
+          const sub = computeAnimationDuration(val);
           if (sub > max) max = sub;
         }
       }
       return max;
     }
 
-    function addCard(title, badgeText, badgeType, bodyHtml) {
-      const card = document.createElement('div');
-      card.className = 'card';
-      card.innerHTML = '<h2><span>' + title + '</span><span class="badge ' + badgeType + '">' + badgeText + '</span></h2>' + bodyHtml;
-      resultsEl.appendChild(card);
-      return card;
+    function evalKeyScalar(keys, t, defaultVal, getter) {
+      if (!Array.isArray(keys) || !keys.length) return defaultVal;
+      const t0 = keys[0].time || 0;
+      if (t < t0) return defaultVal;
+      const last = keys[keys.length - 1];
+      if (t >= (last.time || 0)) return getter(last);
+      for (let i = 0; i < keys.length - 1; i++) {
+        const k0 = keys[i];
+        const k1 = keys[i + 1];
+        const a = k0.time || 0;
+        const b = k1.time || 0;
+        if (t >= a && t < b) {
+          const v0 = getter(k0);
+          if (k0.curve === 'stepped' || b <= a) return v0;
+          const v1 = getter(k1);
+          const ratio = (t - a) / (b - a);
+          return v0 + (v1 - v0) * ratio;
+        }
+      }
+      return defaultVal;
     }
 
-    function formatSize(bytes) {
-      if (bytes < 1024) return bytes + ' B';
-      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
-      return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+    function evalRotate(keys, t) {
+      return evalKeyScalar(keys, t, 0, (k) => (k.angle !== undefined ? k.angle : (k.value !== undefined ? k.value : 0)));
+    }
+
+    function evalTranslate(keys, t, axis) {
+      return evalKeyScalar(keys, t, 0, (k) => (k[axis] !== undefined ? k[axis] : 0));
+    }
+
+    function evalScale(keys, t, axis) {
+      return evalKeyScalar(keys, t, 1, (k) => (k[axis] !== undefined ? k[axis] : 1));
+    }
+
+    function evalAttachment(keys, t, setupName) {
+      if (!Array.isArray(keys) || !keys.length) return setupName;
+      if (t < (keys[0].time || 0)) return setupName;
+      let res = setupName;
+      for (let i = 0; i < keys.length; i++) {
+        if ((keys[i].time || 0) <= t) res = keys[i].name;
+        else break;
+      }
+      return res;
+    }
+
+    function parseHexAlpha(hex) {
+      if (typeof hex !== 'string' || hex.length < 8) return 1;
+      const val = parseInt(hex.slice(6, 8), 16);
+      return isNaN(val) ? 1 : val / 255;
+    }
+
+    function evalAlpha(keys, t, setupHex) {
+      const def = parseHexAlpha(setupHex);
+      return evalKeyScalar(keys, t, def, (k) => parseHexAlpha(k.color));
+    }
+
+    function evalDrawOrder(slots, keys, t) {
+      const n = slots.length;
+      const order = [];
+      for (let i = 0; i < n; i++) order.push(i);
+      if (!Array.isArray(keys) || !keys.length) return order;
+      if (t < (keys[0].time || 0)) return order;
+
+      let chosen = null;
+      for (let i = 0; i < keys.length; i++) {
+        if ((keys[i].time || 0) <= t) chosen = keys[i];
+        else break;
+      }
+      if (!chosen || !Array.isArray(chosen.offsets)) return order;
+
+      const slotIndexByName = new Map();
+      for (let i = 0; i < n; i++) slotIndexByName.set(slots[i].name, i);
+
+      const out = new Array(n).fill(-1);
+      const unchanged = [];
+      let originalIdx = 0;
+      let unchangedIdx = 0;
+
+      for (const off of chosen.offsets) {
+        const sIdx = slotIndexByName.get(off.slot);
+        if (sIdx === undefined) continue;
+        while (originalIdx !== sIdx && originalIdx < n) {
+          unchanged.push(originalIdx++);
+        }
+        const target = sIdx + (off.offset || 0);
+        if (target >= 0 && target < n) out[target] = sIdx;
+        originalIdx++;
+      }
+      while (originalIdx < n) unchanged.push(originalIdx++);
+      for (let i = n - 1; i >= 0; i--) {
+        if (out[i] === -1 && unchanged.length) {
+          out[i] = unchanged.pop();
+        }
+      }
+      return out.filter((x) => x >= 0);
+    }
+
+    function getSkinAttachment(skeletonData, slotName, attName) {
+      if (!attName) return null;
+      const skins = skeletonData.skins;
+      if (!skins) return null;
+      if (Array.isArray(skins)) {
+        const def = skins.find((s) => s.name === 'default') || skins[0];
+        if (def && def.attachments && def.attachments[slotName] && def.attachments[slotName][attName]) {
+          return def.attachments[slotName][attName];
+        }
+        for (const s of skins) {
+          if (s && s.attachments && s.attachments[slotName] && s.attachments[slotName][attName]) {
+            return s.attachments[slotName][attName];
+          }
+        }
+      } else {
+        if (skins.default && skins.default[slotName] && skins.default[slotName][attName]) {
+          return skins.default[slotName][attName];
+        }
+        for (const s of Object.values(skins)) {
+          if (s && s[slotName] && s[slotName][attName]) return s[slotName][attName];
+        }
+      }
+      return null;
+    }
+
+    function computeBoneWorlds(skeletonData, animData, t) {
+      const bones = skeletonData.bones || [];
+      const animBones = (animData && animData.bones) || {};
+      const byName = new Map();
+      for (const b of bones) byName.set(b.name, b);
+      const worlds = new Map();
+
+      function resolve(bone) {
+        if (worlds.has(bone.name)) return worlds.get(bone.name);
+        const bt = animBones[bone.name] || {};
+        const lx = (bone.x || 0) + evalTranslate(bt.translate, t, 'x');
+        const ly = (bone.y || 0) + evalTranslate(bt.translate, t, 'y');
+        const lrot = (bone.rotation || 0) + evalRotate(bt.rotate, t);
+        const lsx = (bone.scaleX !== undefined ? bone.scaleX : 1) * evalScale(bt.scale, t, 'x');
+        const lsy = (bone.scaleY !== undefined ? bone.scaleY : 1) * evalScale(bt.scale, t, 'y');
+
+        const rad = lrot * Math.PI / 180;
+        const cos = Math.cos(rad);
+        const sin = Math.sin(rad);
+        const la = cos * lsx;
+        const lb = -sin * lsy;
+        const lc = sin * lsx;
+        const ld = cos * lsy;
+
+        let world;
+        if (bone.parent && byName.has(bone.parent)) {
+          const p = resolve(byName.get(bone.parent));
+          world = {
+            a: p.a * la + p.b * lc,
+            b: p.a * lb + p.b * ld,
+            c: p.c * la + p.d * lc,
+            d: p.c * lb + p.d * ld,
+            x: p.a * lx + p.b * ly + p.x,
+            y: p.c * lx + p.d * ly + p.y
+          };
+        } else {
+          world = { a: la, b: lb, c: lc, d: ld, x: lx, y: ly };
+        }
+        worlds.set(bone.name, world);
+        return world;
+      }
+
+      for (const b of bones) resolve(b);
+      return worlds;
+    }
+
+    function computeAutoView(sp, loadedPages, loadedLoose, animInfo) {
+      const sk = sp.data && sp.data.skeleton;
+      if (sk && sk.width > 0 && sk.height > 0 && sk.x !== undefined && sk.y !== undefined) {
+        return { cx: sk.x + sk.width / 2, cy: sk.y + sk.height / 2, bw: sk.width, bh: sk.height };
+      }
+
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      const samples = animInfo && animInfo.duration > 0
+        ? [0, animInfo.duration * 0.25, animInfo.duration * 0.5, animInfo.duration * 0.75]
+        : [0];
+      const slots = sp.data.slots || [];
+      const animSlots = (animInfo && animInfo.data && animInfo.data.slots) || {};
+
+      for (const t of samples) {
+        const worlds = computeBoneWorlds(sp.data, animInfo ? animInfo.data : null, t);
+        for (const slot of slots) {
+          const st = animSlots[slot.name] || {};
+          const attName = evalAttachment(st.attachment, t, slot.attachment);
+          if (!attName) continue;
+          const att = getSkinAttachment(sp.data, slot.name, attName);
+          if (!att) continue;
+          const w = worlds.get(slot.bone);
+          if (!w) continue;
+          const ax = att.x || 0;
+          const ay = att.y || 0;
+          const aw = att.width || 60;
+          const ah = att.height || 60;
+          const wx = w.a * ax + w.b * ay + w.x;
+          const wy = w.c * ax + w.d * ay + w.y;
+          const half = Math.max(aw, ah) * 0.6;
+          minX = Math.min(minX, wx - half);
+          maxX = Math.max(maxX, wx + half);
+          minY = Math.min(minY, wy - half);
+          maxY = Math.max(maxY, wy + half);
+        }
+      }
+
+      if (!isFinite(minX)) return { cx: 0, cy: 0, bw: 300, bh: 300 };
+      return {
+        cx: (minX + maxX) / 2,
+        cy: (minY + maxY) / 2,
+        bw: Math.max(40, maxX - minX),
+        bh: Math.max(40, maxY - minY)
+      };
+    }
+
+    function drawSkeletonFrame(ctx, skData, animData, t, atlas, loadedPages, loadedLoose, originX, originY, viewScale, dpr) {
+      const slots = skData.slots || [];
+      const animSlots = (animData && animData.slots) || {};
+      const worlds = computeBoneWorlds(skData, animData, t);
+      const drawKeys = animData ? (animData.drawOrder || animData.draworder) : null;
+      const order = evalDrawOrder(slots, drawKeys, t);
+
+      let drawnCount = 0;
+      for (const sIdx of order) {
+        const slot = slots[sIdx];
+        if (!slot) continue;
+        const st = animSlots[slot.name] || {};
+        const attName = evalAttachment(st.attachment, t, slot.attachment);
+        if (!attName) continue;
+
+        const att = getSkinAttachment(skData, slot.name, attName);
+        if (!att) continue;
+        const world = worlds.get(slot.bone);
+        if (!world) continue;
+
+        const alpha = evalAlpha(st.rgba || st.color, t, slot.color);
+        if (alpha <= 0.004) continue;
+
+        const attPath = att.path || attName;
+        let region = findAtlasRegion(atlas, attName, attPath);
+        let imgEl = null;
+        let sx = 0, sy = 0, sw = 0, sh = 0, origW = 0, origH = 0, offX = 0, offY = 0, rot = 0;
+
+        if (region && loadedPages.has(region.page.name)) {
+          imgEl = loadedPages.get(region.page.name);
+          sx = region.x; sy = region.y; sw = region.w; sh = region.h;
+          origW = region.origW || sw; origH = region.origH || sh;
+          offX = region.offX || 0; offY = region.offY || 0;
+          rot = region.rotate || 0;
+        } else {
+          const shortKey = String(attPath).replace(/\.(png|jpg|jpeg|webp)$/i, '').split('/').pop().toLowerCase();
+          const nameKey = String(attName).replace(/\.(png|jpg|jpeg|webp)$/i, '').split('/').pop().toLowerCase();
+          imgEl = loadedLoose.get(shortKey) || loadedLoose.get(nameKey) || null;
+          if (!imgEl) continue;
+          sw = imgEl.naturalWidth; sh = imgEl.naturalHeight;
+          origW = sw; origH = sh;
+        }
+
+        const ax = att.x || 0;
+        const ay = att.y || 0;
+        const arot = att.rotation || 0;
+        const ascx = att.scaleX !== undefined ? att.scaleX : 1;
+        const ascy = att.scaleY !== undefined ? att.scaleY : 1;
+        const aw = att.width || origW;
+        const ah = att.height || origH;
+
+        const arad = arot * Math.PI / 180;
+        const acos = Math.cos(arad);
+        const asin = Math.sin(arad);
+        const aa = acos * ascx;
+        const ab = -asin * ascy;
+        const acm = asin * ascx;
+        const ad = acos * ascy;
+
+        const ta = world.a * aa + world.b * acm;
+        const tb = world.a * ab + world.b * ad;
+        const tcm = world.c * aa + world.d * acm;
+        const td = world.c * ab + world.d * ad;
+        const tx = world.a * ax + world.b * ay + world.x;
+        const ty = world.c * ax + world.d * ay + world.y;
+
+        const scaleXImg = aw / Math.max(1, origW);
+        const scaleYImg = ah / Math.max(1, origH);
+        const offCx = -origW / 2 + offX + sw / 2;
+        const offCy = -origH / 2 + offY + sh / 2;
+
+        const m11 = viewScale * ta * scaleXImg;
+        const m12 = -viewScale * tcm * scaleXImg;
+        const m21 = -viewScale * tb * scaleYImg;
+        const m22 = viewScale * td * scaleYImg;
+        const dx = originX + viewScale * (ta * (offCx * scaleXImg) + tb * (offCy * scaleYImg) + tx);
+        const dy = originY - viewScale * (tcm * (offCx * scaleXImg) + td * (offCy * scaleYImg) + ty);
+
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+        ctx.setTransform(m11 * dpr, m12 * dpr, m21 * dpr, m22 * dpr, dx * dpr, dy * dpr);
+
+        if (rot === 90) {
+          ctx.rotate(-Math.PI / 2);
+          ctx.drawImage(imgEl, sx, sy, sh, sw, -sh / 2, -sw / 2, sh, sw);
+        } else {
+          ctx.drawImage(imgEl, sx, sy, sw, sh, -sw / 2, -sh / 2, sw, sh);
+        }
+        ctx.restore();
+        drawnCount++;
+      }
+      return drawnCount;
     }
   </script>
 </body>
