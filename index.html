@@ -302,12 +302,13 @@
     }
 
     function escapeHtml(str) {
+      const amp = String.fromCharCode(38);
       return String(str)
-        .replace(/&/g, '&')
-        .replace(/</g, '<')
-        .replace(/>/g, '>')
-        .replace(/"/g, '"')
-        .replace(/'/g, ''');
+        .split(amp).join(amp + 'amp;')
+        .split(String.fromCharCode(60)).join(amp + 'lt;')
+        .split(String.fromCharCode(62)).join(amp + 'gt;')
+        .split(String.fromCharCode(34)).join(amp + 'quot;')
+        .split(String.fromCharCode(39)).join(amp + '#39;');
     }
 
     pickZipBtn.addEventListener('click', (e) => {
