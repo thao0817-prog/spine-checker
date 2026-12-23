@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Spine Project & Animation Checker</title>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <link rel="icon" href="data:," />
   <style>
     :root {
       --bg: #0f172a;
@@ -52,6 +52,8 @@
       font-size: 13px;
     }
     .btn.secondary { background: #334155; color: var(--text); }
+    .btn.danger { background: #7f1d1d; color: #fecaca; border: 1px solid #ef444466; }
+    .btn.danger:hover { background: #991b1b; }
     input[type="file"] { display: none; }
     .status-bar {
       margin-top: 12px;
@@ -214,7 +216,7 @@
 </head>
 <body>
   <div class="container">
-    <h1>Spine Project &amp; Animation Checker</h1>
+    <h1>Spine Project & Animation Checker</h1>
     <p class="subtitle">Kéo thả file <code>.zip</code>, cả thư mục project, file <code>.json</code> hoặc các ảnh frame rời vào bất kỳ đâu trên trang để xem nhanh animation chuỗi frame, kiểm tra thiếu frame và file rác.</p>
 
     <div class="dropzone" id="dropzone">
@@ -222,6 +224,7 @@
       <div class="actions">
         <button class="btn" type="button" id="pickZipBtn">Chọn file .zip / .json / ảnh</button>
         <button class="btn secondary" type="button" id="pickFolderBtn">Chọn thư mục project</button>
+        <button class="btn danger" type="button" id="resetBtn">Xóa tất cả làm lại</button>
       </div>
       <input type="file" id="zipInput" multiple accept=".zip,.json,.spine,.atlas,.png,.jpg,.jpeg,.webp" />
       <input type="file" id="folderInput" webkitdirectory directory multiple />
@@ -237,16 +240,35 @@
     const folderInput = document.getElementById('folderInput');
     const pickZipBtn = document.getElementById('pickZipBtn');
     const pickFolderBtn = document.getElementById('pickFolderBtn');
+    const resetBtn = document.getElementById('resetBtn');
     const statusBar = document.getElementById('statusBar');
     const resultsEl = document.getElementById('results');
 
     let activeCleanups = [];
     let activeUrls = [];
     let dragCounter = 0;
+    let currentRunId = 0;
+    let jszipPromise = null;
 
     function showStatus(message, type) {
       statusBar.textContent = message;
       statusBar.className = 'status-bar' + (type ? ' ' + type : '');
+    }
+
+    function loadJSZip() {
+      if (typeof JSZip !== 'undefined') return Promise.resolve(true);
+      if (jszipPromise) return jszipPromise;
+      jszipPromise = new Promise((resolve) => {
+        const s = document.createElement('script');
+        s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
+        s.onload = () => resolve(typeof JSZip !== 'undefined');
+        s.onerror = () => {
+          jszipPromise = null;
+          resolve(false);
+        };
+        document.head.appendChild(s);
+      });
+      return jszipPromise;
     }
 
     window.addEventListener('error', (e) => {
@@ -257,11 +279,8 @@
       showStatus('Lỗi xử lý: ' + msg, 'err');
     });
 
-    if (typeof JSZip === 'undefined') {
-      showStatus('Cảnh báo: Không tải được thư viện đọc file .zip (JSZip bị chặn mạng/CDN). Bạn vẫn có thể giải nén rồi kéo thả trực tiếp cả thư mục vào đây.', 'warn');
-    } else {
-      showStatus('Sẵn sàng — hỗ trợ kéo thả .zip, thư mục project, .json và ảnh rời.', 'ok');
-    }
+    showStatus('Sẵn sàng — hỗ trợ kéo thả .zip, thư mục project, .json và ảnh rời.', 'ok');
+    loadJSZip();
 
     function cleanup() {
       for (const fn of activeCleanups) fn();
@@ -270,13 +289,25 @@
       activeUrls = [];
     }
 
+    function resetAll() {
+      currentRunId++;
+      cleanup();
+      dragCounter = 0;
+      dropzone.classList.remove('dragover');
+      zipInput.value = '';
+      folderInput.value = '';
+      resultsEl.innerHTML = '';
+      showStatus('Đã xóa tất cả. Sẵn sàng — kéo thả hoặc chọn file mới.', 'ok');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
     function escapeHtml(str) {
       return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
+        .replace(/&/g, '&')
+        .replace(/</g, '<')
+        .replace(/>/g, '>')
+        .replace(/"/g, '"')
+        .replace(/'/g, ''');
     }
 
     pickZipBtn.addEventListener('click', (e) => {
@@ -287,11 +318,14 @@
       e.stopPropagation();
       folderInput.click();
     });
+    resetBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      resetAll();
+    });
     dropzone.addEventListener('click', () => {
       zipInput.click();
     });
 
-    // Bắt kéo thả trên toàn trang để không bao giờ bị trượt khung
     window.addEventListener('dragenter', (e) => {
       e.preventDefault();
       dragCounter++;
@@ -312,7 +346,6 @@
       dragCounter = 0;
       dropzone.classList.remove('dragover');
 
-      // Phải lấy items/files đồng bộ NGAY trước mọi lệnh await
       const dt = e.dataTransfer;
       const items = dt && dt.items ? [...dt.items] : [];
       const fallbackFiles = dt && dt.files ? [...dt.files] : [];
@@ -325,26 +358,29 @@
         }
       }
 
+      const runId = ++currentRunId;
       let entries = [];
       if (entryObjects.length > 0) {
         showStatus('Đang quét file/thư mục...', '');
         for (const entry of entryObjects) {
           const collected = await readEntry(entry, '');
+          if (runId !== currentRunId) return;
           entries.push(...collected);
         }
       } else if (fallbackFiles.length > 0) {
         entries = fallbackFiles.map((f) => ({ path: f.webkitRelativePath || f.name, file: f }));
       }
 
+      if (runId !== currentRunId) return;
       if (!entries.length) {
         showStatus('Không nhận được file nào. Nếu bạn kéo trực tiếp từ bên trong WinRAR/7-Zip/Zalo, hãy lưu/giải nén ra máy tính trước rồi thả lại (hoặc bấm nút chọn file).', 'warn');
         return;
       }
 
       if (entries.length === 1 && entries[0].file.name.toLowerCase().endsWith('.zip')) {
-        await processZip(entries[0].file);
+        await processZip(entries[0].file, runId);
       } else {
-        await processEntries(entries);
+        await processEntries(entries, runId);
       }
     });
 
@@ -379,49 +415,58 @@
 
     zipInput.addEventListener('change', async (e) => {
       const files = [...(e.target.files || [])];
+      zipInput.value = '';
       if (!files.length) return;
       if (files.length === 1 && files[0].name.toLowerCase().endsWith('.zip')) {
         await processZip(files[0]);
       } else {
         await processEntries(files.map((f) => ({ path: f.webkitRelativePath || f.name, file: f })));
       }
-      zipInput.value = '';
     });
 
     folderInput.addEventListener('change', async (e) => {
       const files = [...(e.target.files || [])];
+      folderInput.value = '';
       if (files.length) {
         await processEntries(files.map((f) => ({ path: f.webkitRelativePath || f.name, file: f })));
       }
-      folderInput.value = '';
     });
 
-    async function processZip(zipFile) {
+    async function processZip(zipFile, existingRunId) {
+      const runId = existingRunId !== undefined ? existingRunId : ++currentRunId;
       cleanup();
-      if (typeof JSZip === 'undefined') {
-        showStatus('Không đọc được file .zip vì thư viện JSZip chưa tải được. Hãy giải nén file .zip rồi kéo thả thư mục vào đây.', 'err');
+      showStatus('Đang chuẩn bị đọc file .zip: ' + zipFile.name + '...', '');
+      resultsEl.innerHTML = '<div class="card">Đang đọc <strong>' + escapeHtml(zipFile.name) + '</strong>...</div>';
+
+      const ready = await loadJSZip();
+      if (runId !== currentRunId) return;
+      if (!ready) {
+        showStatus('Không tải được thư viện đọc file .zip (JSZip bị chặn mạng/CDN). Hãy giải nén file .zip rồi kéo thả thư mục vào đây.', 'err');
         resultsEl.innerHTML = '';
         return;
       }
-      showStatus('Đang giải nén trong trình duyệt: ' + zipFile.name + '...', '');
-      resultsEl.innerHTML = '<div class="card">Đang đọc <strong>' + escapeHtml(zipFile.name) + '</strong>...</div>';
+
       try {
         const zip = await JSZip.loadAsync(zipFile);
+        if (runId !== currentRunId) return;
         const entries = [];
         for (const [path, obj] of Object.entries(zip.files)) {
           if (obj.dir) continue;
           const blob = await obj.async('blob');
+          if (runId !== currentRunId) return;
           const fileName = path.split('/').pop();
           entries.push({ path, file: new File([blob], fileName, { type: blob.type }) });
         }
-        await processEntries(entries);
+        await processEntries(entries, runId);
       } catch (err) {
+        if (runId !== currentRunId) return;
         showStatus('Lỗi đọc ZIP: ' + err.message, 'err');
         resultsEl.innerHTML = '<div class="card"><span class="badge err">Lỗi đọc ZIP</span><p>' + escapeHtml(err.message) + ' — hãy thử giải nén rồi kéo thả trực tiếp thư mục.</p></div>';
       }
     }
 
-    async function processEntries(entries) {
+    async function processEntries(entries, existingRunId) {
+      const runId = existingRunId !== undefined ? existingRunId : ++currentRunId;
       cleanup();
       resultsEl.innerHTML = '';
 
@@ -475,7 +520,8 @@
 
       // 2. File .json xuất từ Spine
       for (const jf of jsonFiles) {
-        await inspectSpineJson(jf);
+        await inspectSpineJson(jf, runId);
+        if (runId !== currentRunId) return;
       }
 
       // 3. Tổng quan cấu trúc
@@ -707,9 +753,11 @@
       return box;
     }
 
-    async function inspectSpineJson(fileItem) {
+    async function inspectSpineJson(fileItem, runId) {
       try {
-        const data = JSON.parse(await fileItem.file.text());
+        const text = await fileItem.file.text();
+        if (runId !== currentRunId) return;
+        const data = JSON.parse(text);
         if (!data || !data.skeleton) return;
         const animEntries = Object.entries(data.animations || {});
         const rows = animEntries.map(([name, anim]) => {
