@@ -20,6 +20,7 @@
     * { box-sizing: border-box; }
     body {
       margin: 0;
+      min-height: 100vh;
       font-family: system-ui, -apple-system, sans-serif;
       background: var(--bg);
       color: var(--text);
@@ -35,6 +36,7 @@
       padding: 32px 20px;
       text-align: center;
       background: var(--card);
+      cursor: pointer;
       transition: border-color 0.2s, background 0.2s;
     }
     .dropzone.dragover { border-color: var(--accent); background: #172554; }
@@ -50,9 +52,20 @@
       font-size: 13px;
     }
     .btn.secondary { background: #334155; color: var(--text); }
-    .btn.active { outline: 2px solid var(--accent); }
     input[type="file"] { display: none; }
-    .results { margin-top: 24px; display: grid; gap: 16px; }
+    .status-bar {
+      margin-top: 12px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--muted);
+    }
+    .status-bar.ok { border-color: #22c55e66; color: #86efac; background: #052e1666; }
+    .status-bar.warn { border-color: #f59e0b66; color: #fcd34d; background: #451a0366; }
+    .status-bar.err { border-color: #ef444466; color: #fca5a5; background: #450a0a66; }
+    .results { margin-top: 20px; display: grid; gap: 16px; }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
@@ -201,19 +214,20 @@
 </head>
 <body>
   <div class="container">
-    <h1>🦴 Spine Project & Animation Checker</h1>
-    <p class="subtitle">Kéo thả file <code>.zip</code>, file <code>.json</code> hoặc thư mục chứa <code>.spine</code> + <code>images/</code> để xem nhanh animation chuỗi frame, kiểm tra thiếu frame và file rác.</p>
+    <h1>Spine Project & Animation Checker</h1>
+    <p class="subtitle">Kéo thả file <code>.zip</code>, cả thư mục project, file <code>.json</code> hoặc các ảnh frame rời vào bất kỳ đâu trên trang để xem nhanh animation chuỗi frame, kiểm tra thiếu frame và file rác.</p>
 
     <div class="dropzone" id="dropzone">
-      <div>Thả file <strong>.zip</strong> hoặc <strong>.json</strong> vào đây</div>
+      <div>Thả file <strong>.zip</strong>, <strong>thư mục project</strong> hoặc <strong>.json / ảnh</strong> vào đây (hoặc bấm vào khung để chọn file)</div>
       <div class="actions">
-        <button class="btn" type="button" id="pickZipBtn">Chọn file .zip / .json</button>
+        <button class="btn" type="button" id="pickZipBtn">Chọn file .zip / .json / ảnh</button>
         <button class="btn secondary" type="button" id="pickFolderBtn">Chọn thư mục project</button>
       </div>
-      <input type="file" id="zipInput" accept=".zip,.json" />
+      <input type="file" id="zipInput" multiple accept=".zip,.json,.spine,.atlas,.png,.jpg,.jpeg,.webp" />
       <input type="file" id="folderInput" webkitdirectory directory multiple />
     </div>
 
+    <div class="status-bar" id="statusBar">Đang khởi tạo công cụ...</div>
     <div class="results" id="results"></div>
   </div>
 
@@ -221,10 +235,33 @@
     const dropzone = document.getElementById('dropzone');
     const zipInput = document.getElementById('zipInput');
     const folderInput = document.getElementById('folderInput');
+    const pickZipBtn = document.getElementById('pickZipBtn');
+    const pickFolderBtn = document.getElementById('pickFolderBtn');
+    const statusBar = document.getElementById('statusBar');
     const resultsEl = document.getElementById('results');
 
     let activeCleanups = [];
     let activeUrls = [];
+    let dragCounter = 0;
+
+    function showStatus(message, type) {
+      statusBar.textContent = message;
+      statusBar.className = 'status-bar' + (type ? ' ' + type : '');
+    }
+
+    window.addEventListener('error', (e) => {
+      showStatus('Lỗi JavaScript: ' + (e.message || 'Không rõ'), 'err');
+    });
+    window.addEventListener('unhandledrejection', (e) => {
+      const msg = e.reason ? (e.reason.message || String(e.reason)) : 'Không rõ';
+      showStatus('Lỗi xử lý: ' + msg, 'err');
+    });
+
+    if (typeof JSZip === 'undefined') {
+      showStatus('Cảnh báo: Không tải được thư viện đọc file .zip (JSZip bị chặn mạng/CDN). Bạn vẫn có thể giải nén rồi kéo thả trực tiếp cả thư mục vào đây.', 'warn');
+    } else {
+      showStatus('Sẵn sàng — hỗ trợ kéo thả .zip, thư mục project, .json và ảnh rời.', 'ok');
+    }
 
     function cleanup() {
       for (const fn of activeCleanups) fn();
@@ -242,115 +279,54 @@
         .replace(/'/g, ''');
     }
 
-    document.getElementById('pickZipBtn').onclick = () => zipInput.click();
-    document.getElementById('pickFolderBtn').onclick = () => folderInput.click();
-
-    ['dragenter', 'dragover'].forEach(evt =>
-      dropzone.addEventListener(evt, e => { e.preventDefault(); dropzone.classList.add('dragover'); })
-    );
-    ['dragleave', 'drop'].forEach(evt =>
-      dropzone.addEventListener(evt, e => { e.preventDefault(); dropzone.classList.remove('dragover'); })
-    );
-
-    dropzone.addEventListener('drop', async e => {
-      const files = [...e.dataTransfer.files];
-      if (!files.length) return;
-      const zipFile = files.find(f => f.name.toLowerCase().endsWith('.zip'));
-      if (zipFile) await processZip(zipFile);
-      else await processEntries(files.map(f => ({ path: f.webkitRelativePath || f.name, file: f })));
+    pickZipBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      zipInput.click();
+    });
+    pickFolderBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      folderInput.click();
+    });
+    dropzone.addEventListener('click', () => {
+      zipInput.click();
     });
 
-    zipInput.addEventListener('change', async e => {
-      const file = e.target.files[0];
-      if (!file) return;
-      if (file.name.toLowerCase().endsWith('.zip')) await processZip(file);
-      else await processEntries([{ path: file.name, file }]);
-      zipInput.value = '';
+    // Bắt kéo thả trên toàn trang để không bao giờ bị trượt khung
+    window.addEventListener('dragenter', (e) => {
+      e.preventDefault();
+      dragCounter++;
+      dropzone.classList.add('dragover');
     });
-
-    folderInput.addEventListener('change', async e => {
-      const files = [...e.target.files];
-      if (files.length) await processEntries(files.map(f => ({ path: f.webkitRelativePath || f.name, file: f })));
-      folderInput.value = '';
+    window.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+      dropzone.classList.add('dragover');
     });
+    window.addEventListener('dragleave', (e) => {
+      e.preventDefault();
+      dragCounter = Math.max(0, dragCounter - 1);
+      if (dragCounter === 0) dropzone.classList.remove('dragover');
+    });
+    window.addEventListener('drop', async (e) => {
+      e.preventDefault();
+      dragCounter = 0;
+      dropzone.classList.remove('dragover');
 
-    async function processZip(zipFile) {
-      cleanup();
-      resultsEl.innerHTML = `<div class="card">Đang đọc <strong>${escapeHtml(zipFile.name)}</strong>...</div>`;
-      try {
-        const zip = await JSZip.loadAsync(zipFile);
-        const entries = [];
-        for (const [path, obj] of Object.entries(zip.files)) {
-          if (obj.dir) continue;
-          const blob = await obj.async('blob');
-          const fileName = path.split('/').pop();
-          entries.push({ path, file: new File([blob], fileName, { type: blob.type }) });
-        }
-        await processEntries(entries);
-      } catch (err) {
-        resultsEl.innerHTML = `<div class="card"><span class="badge err">Lỗi đọc ZIP</span><p>${escapeHtml(err.message)}</p></div>`;
-      }
-    }
+      // Phải lấy items/files đồng bộ NGAY trước mọi lệnh await
+      const dt = e.dataTransfer;
+      const items = dt && dt.items ? [...dt.items] : [];
+      const fallbackFiles = dt && dt.files ? [...dt.files] : [];
+      const entryObjects = [];
 
-    async function processEntries(entries) {
-      cleanup();
-      resultsEl.innerHTML = '';
-
-      const spineFiles = [];
-      const jsonFiles = [];
-      const images = [];
-      const junkFiles = [];
-      const badNames = [];
-      const junkRegex = /(thumbs\.db|\.ds_store|desktop\.ini)$/i;
-      const imgRegex = /\.(png|jpg|jpeg|webp)$/i;
-      const safeNameRegex = /^[a-zA-Z0-9._\-\/]+$/;
-
-      for (const item of entries) {
-        const lower = item.path.toLowerCase();
-        if (junkRegex.test(lower) || lower.includes('__macosx/')) {
-          junkFiles.push(item);
-        } else if (lower.endsWith('.spine')) {
-          spineFiles.push(item);
-        } else if (lower.endsWith('.json')) {
-          jsonFiles.push(item);
-        } else if (imgRegex.test(lower)) {
-          const url = URL.createObjectURL(item.file);
-          activeUrls.push(url);
-          images.push({ ...item, url });
-        }
-        if (!safeNameRegex.test(item.path) && !junkRegex.test(lower) && !lower.includes('__macosx/')) {
-          badNames.push(item.path);
+      for (const item of items) {
+        if (item.kind === 'file' && typeof item.webkitGetAsEntry === 'function') {
+          const entry = item.webkitGetAsEntry();
+          if (entry) entryObjects.push(entry);
         }
       }
 
-      // 1. Animation chuỗi frame (đặt lên đầu để kiểm tra nhanh)
-      const sequences = detectSequences(images);
-      if (sequences.length) {
-        const hasMissing = sequences.some(s => s.missing.length > 0);
-        const card = addCard(
-          `Xem nhanh Animation chuỗi frame (${sequences.length} chuỗi)`,
-          hasMissing ? 'Có chuỗi thiếu frame' : 'Đủ frame',
-          hasMissing ? 'err' : 'ok',
-          `<div class="seq-grid" id="seqGrid"></div>`
-        );
-        const seqGrid = card.querySelector('#seqGrid');
-        for (const seq of sequences) {
-          seqGrid.appendChild(buildSequencePlayer(seq));
-        }
-      }
-
-      // 2. Nếu có file .json xuất từ Spine -> liệt kê nhanh animation & thời lượng
-      for (const jf of jsonFiles) {
-        await inspectSpineJson(jf);
-      }
-
-      // 3. Tổng quan cấu trúc
-      const totalBytes = entries.reduce((s, e) => s + e.file.size, 0);
-      const status = (spineFiles.length === 0 && jsonFiles.length === 0)
-        ? 'err'
-        : (junkFiles.length || badNames.length ? 'warn' : 'ok');
-      const statusText = (spineFiles.length === 0 && jsonFiles.length === 0)
-        ? 'Thiếu file .spine / .json'
-        : (junkFiles.length || badNames.length ? 'Có cảnh báo' : 'Hợp lệ');
-
-      addCard('Tổng quan
+      let entries = [];
+      if (entryObjects.length > 0) {
+        showStatus('Đang quét file/thư mục...', '');
+        for (const entry of entryObjects) {
+          const collected =
