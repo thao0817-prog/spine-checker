@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Spine Animation Checker</title>
+  <title>Spine Animation &amp; Mismatch Checker</title>
   <link rel="icon" href="data:," />
   <style>
     :root {
@@ -29,7 +29,7 @@
       padding: 20px;
       line-height: 1.5;
     }
-    .container { max-width: 1180px; margin: 0 auto; }
+    .container { max-width: 1200px; margin: 0 auto; }
     h1 { margin: 0 0 4px; font-size: 22px; }
     .subtitle { color: var(--muted); margin: 0 0 16px; font-size: 13px; }
     code {
@@ -63,6 +63,7 @@
     }
     .btn:hover { filter: brightness(1.06); }
     .btn.secondary { background: #334155; color: var(--text); }
+    .btn.ok { background: #166534; color: #dcfce7; border: 1px solid #22c55e66; }
     .btn.danger { background: #7f1d1d; color: #fecaca; border: 1px solid #ef444466; }
     .btn.small { padding: 5px 10px; font-size: 12px; }
     input[type="file"] { display: none; }
@@ -80,15 +81,14 @@
     .status-bar.warn { border-color: #f59e0b66; color: #fcd34d; background: #451a0366; }
     .status-bar.err { border-color: #ef444466; color: #fca5a5; background: #450a0a66; }
 
-    /* Workspace 2 cột */
     .workspace {
       margin-top: 16px;
       display: grid;
-      grid-template-columns: 290px minmax(0, 1fr);
+      grid-template-columns: 295px minmax(0, 1fr);
       gap: 16px;
       align-items: start;
     }
-    @media (max-width: 820px) {
+    @media (max-width: 840px) {
       .workspace { grid-template-columns: 1fr; }
     }
     .panel {
@@ -110,7 +110,7 @@
       display: flex;
       flex-direction: column;
       gap: 8px;
-      max-height: 580px;
+      max-height: 680px;
       overflow-y: auto;
     }
     .spine-item {
@@ -128,25 +128,20 @@
       transition: border-color 0.15s, background 0.15s;
     }
     .spine-item:hover { border-color: #64748b; }
-    .spine-item.active {
-      border-color: var(--accent);
-      background: #0c233a;
-    }
+    .spine-item.active { border-color: var(--accent); background: #0c233a; }
     .spine-item-top {
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 8px;
     }
-    .spine-name {
-      font-weight: 600;
-      font-size: 13px;
-      word-break: break-word;
-    }
-    .spine-sub {
-      font-size: 11px;
-      color: var(--muted);
-      word-break: break-all;
+    .spine-name { font-weight: 600; font-size: 13px; word-break: break-word; }
+    .spine-sub { font-size: 11px; color: var(--muted); word-break: break-all; }
+    .spine-check-row {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+      margin-top: 2px;
     }
     .badge {
       font-size: 11px;
@@ -160,8 +155,9 @@
     .badge.ok { background: #22c55e2e; color: #86efac; }
     .badge.warn { background: #f59e0b2e; color: #fcd34d; }
     .badge.err { background: #ef44442e; color: #fca5a5; }
+    .badge.info { background: #38bdf826; color: #7dd3fc; }
+    .badge.mini { font-size: 10px; padding: 1px 6px; }
 
-    /* Chi tiết Spine bên phải */
     .detail-head {
       display: flex;
       justify-content: space-between;
@@ -170,29 +166,176 @@
       flex-wrap: wrap;
       padding-bottom: 12px;
       border-bottom: 1px solid var(--border);
-      margin-bottom: 14px;
+      margin-bottom: 12px;
     }
     .detail-name { margin: 0; font-size: 18px; word-break: break-word; }
     .detail-meta { font-size: 12px; color: var(--muted); margin-top: 2px; word-break: break-all; }
+    .head-badges { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .stat-box {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+    }
+    .stat-label { font-size: 11px; color: var(--muted); }
+    .stat-val { font-size: 15px; font-weight: 700; }
 
     .notice-box {
-      padding: 10px 12px;
+      padding: 9px 12px;
       border-radius: 8px;
       font-size: 13px;
       border: 1px solid #f59e0b66;
       background: #451a0355;
       color: #fde68a;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
     }
     .notice-box.info {
       border-color: #38bdf866;
       background: #0c233a88;
       color: #bae6fd;
     }
+    .notice-box.err {
+      border-color: #ef444466;
+      background: #450a0a66;
+      color: #fca5a5;
+    }
+    .note-text {
+      white-space: pre-wrap;
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 12px;
+      margin-top: 4px;
+      color: #e0f2fe;
+    }
+
+    /* Mismatch Checker Card */
+    .check-card {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 14px;
+    }
+    .check-card.has-err { border-color: #ef444477; }
+    .check-card.has-warn { border-color: #f59e0b77; }
+    .check-card.all-ok { border-color: #22c55e66; }
+
+    .check-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .check-title {
+      font-size: 14px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .check-summary-pills {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .check-group {
+      border-top: 1px solid #1e293b;
+      padding-top: 8px;
+      margin-top: 8px;
+    }
+    .check-group:first-of-type {
+      border-top: none;
+      padding-top: 0;
+      margin-top: 0;
+    }
+    .check-group-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 6px;
+    }
+    .check-item {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 6px 8px;
+      border-radius: 7px;
+      margin-bottom: 5px;
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      font-size: 12px;
+    }
+    .check-item.err { border-color: #ef444455; background: #450a0a33; }
+    .check-item.warn { border-color: #f59e0b55; background: #451a0333; }
+    .check-item.ok { border-color: #22c55e44; background: #052e1629; }
+    .check-item.info { border-color: #38bdf844; background: #0c233a44; }
+    .check-item-head {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      line-height: 1.4;
+    }
+    .check-item-msg { flex: 1; word-break: break-word; }
+    .check-item details {
+      margin-top: 4px;
+      border-top: none;
+      padding-top: 0;
+    }
+    .check-item summary { font-size: 11px; }
+
+    .check-caveat {
+      margin-top: 10px;
+      padding: 7px 10px;
+      border-radius: 7px;
+      font-size: 11.5px;
+      color: var(--muted);
+      background: #0f172a;
+      border: 1px dashed var(--border);
+    }
+
+    .ts-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11.5px;
+      margin-top: 8px;
+    }
+    .ts-table th, .ts-table td {
+      border-bottom: 1px solid #1e293b;
+      padding: 5px 6px;
+      text-align: left;
+      word-break: break-all;
+    }
+    .ts-table th { color: var(--muted); font-weight: 600; }
+
+    .report-textarea {
+      width: 100%;
+      height: 120px;
+      margin-top: 8px;
+      background: #0f172a;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px;
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 11px;
+    }
 
     .player-layout {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) 230px;
+      grid-template-columns: minmax(0, 1fr) 240px;
       gap: 14px;
       align-items: start;
     }
@@ -215,17 +358,8 @@
     .stage.bg-dark { background: #000000; }
     .stage.bg-gray { background: #64748b; }
     .stage.bg-light { background: #ffffff; }
-    .stage canvas {
-      width: 100%;
-      height: 100%;
-      display: block;
-    }
-    .stage img {
-      max-width: 100%;
-      max-height: 100%;
-      object-fit: contain;
-      user-select: none;
-    }
+    .stage canvas { width: 100%; height: 100%; display: block; }
+    .stage img { max-width: 100%; max-height: 100%; object-fit: contain; user-select: none; }
     .controls {
       display: flex;
       align-items: center;
@@ -278,11 +412,7 @@
       text-transform: uppercase;
       letter-spacing: 0.03em;
     }
-    .anim-btn-list {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
+    .anim-btn-list { display: flex; flex-direction: column; gap: 6px; }
     .anim-btn {
       width: 100%;
       text-align: left;
@@ -299,32 +429,63 @@
       font-size: 12px;
     }
     .anim-btn:hover { border-color: #64748b; }
-    .anim-btn.active {
-      border-color: var(--accent);
-      background: #0c233a;
-      color: #e0f2fe;
-    }
-    .anim-btn-name {
+    .anim-btn.active { border-color: var(--accent); background: #0c233a; color: #e0f2fe; }
+    .anim-btn-name { font-family: ui-monospace, SFMono-Regular, monospace; word-break: break-all; }
+    .anim-btn-meta { font-size: 11px; color: var(--muted); white-space: nowrap; }
+
+    .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+    .chip {
+      font-size: 11px;
       font-family: ui-monospace, SFMono-Regular, monospace;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
       word-break: break-all;
     }
-    .anim-btn-meta {
-      font-size: 11px;
+    .chip.ok { border-color: #22c55e66; color: #86efac; }
+    .chip.warn { border-color: #f59e0b66; color: #fcd34d; }
+    .chip.err { border-color: #ef444466; color: #fca5a5; }
+    .chip.muted { color: var(--muted); }
+    .chip.img-ref { color: var(--muted); border-style: dashed; }
+
+    .scan-box {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 14px;
+    }
+    .scan-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+    .scan-title { font-size: 13px; font-weight: 700; }
+    .scan-meta {
+      font-size: 12px;
       color: var(--muted);
-      white-space: nowrap;
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      word-break: break-all;
+      margin-bottom: 8px;
+    }
+    .chip-group-label {
+      font-size: 12px;
+      color: var(--muted);
+      margin: 8px 0 6px;
+      font-weight: 600;
     }
 
     details {
-      margin-top: 14px;
+      margin-top: 12px;
       border-top: 1px solid var(--border);
       padding-top: 10px;
     }
-    summary {
-      cursor: pointer;
-      font-size: 13px;
-      color: var(--accent);
-      user-select: none;
-    }
+    summary { cursor: pointer; font-size: 13px; color: var(--accent); user-select: none; }
     .warn-list { margin: 8px 0 0; padding-left: 18px; font-size: 13px; }
     .warn-list li { margin-bottom: 4px; word-break: break-all; }
     .gallery {
@@ -340,31 +501,27 @@
       padding: 5px;
       text-align: center;
     }
-    .thumb img {
-      max-width: 100%;
-      height: 58px;
-      object-fit: contain;
-      display: block;
-      margin: 0 auto 3px;
-    }
+    .thumb img { max-width: 100%; height: 58px; object-fit: contain; display: block; margin: 0 auto 3px; }
     .thumb-name { font-size: 10px; font-family: ui-monospace, monospace; word-break: break-all; }
     .thumb-meta { font-size: 10px; color: var(--muted); }
-    .empty-msg { font-size: 13px; color: var(--muted); padding: 14px 0; }
+    .empty-msg { font-size: 13px; color: var(--muted); padding: 10px 0; }
   </style>
 </head>
 <body>
   <div class="container">
-    <h1>Spine Animation Checker</h1>
-    <p class="subtitle">Chọn từng Spine để xem tên Spine, danh sách animation bên trong và phát chuyển động gọn sạch (không hiện xương). Hỗ trợ file <code>.zip</code>, cả thư mục project, file <code>.json</code> + <code>.atlas</code> + <code>images/</code> hoặc file <code>.spine</code>.</p>
+    <h1>Spine Animation &amp; Mismatch Checker</h1>
+    <p class="subtitle">Kéo thả cùng lúc <strong>nhiều file <code>.zip</code></strong> (bộ nguồn <code>.spine + images/</code> và bộ export <code>.json + .atlas + .png</code>), cả thư mục project hoặc file rời. Tự kiểm tra lệch giữa <code>.spine</code>, <code>images/</code>, <code>.json</code>, <code>.atlas</code>, <code>.png</code>, liệt kê tên anim, hiện ghi chú và phát chuyển động không vẽ xương.</p>
 
     <div class="dropzone" id="dropzone">
-      <div>Kéo thả <strong>.zip</strong>, <strong>thư mục project</strong> hoặc các file <strong>.json / .atlas / .spine / ảnh</strong> vào đây</div>
+      <div>Kéo thả <strong>1 hoặc nhiều file .zip</strong>, <strong>thư mục project</strong> hoặc các file <strong>.json / .atlas / .spine / ảnh</strong> vào đây</div>
       <div class="actions">
         <button class="btn" type="button" id="pickFileBtn">Chọn file .zip / .json / .atlas</button>
         <button class="btn secondary" type="button" id="pickFolderBtn">Chọn thư mục project</button>
+        <button class="btn ok" type="button" id="appendBtn">+ Thêm file / .zip</button>
         <button class="btn danger" type="button" id="resetBtn">Xóa tất cả làm lại</button>
       </div>
       <input type="file" id="fileInput" multiple accept=".zip,.json,.atlas,.txt,.spine,.skel,.png,.jpg,.jpeg,.webp" />
+      <input type="file" id="appendInput" multiple accept=".zip,.json,.atlas,.txt,.spine,.skel,.png,.jpg,.jpeg,.webp" />
       <input type="file" id="folderInput" webkitdirectory directory multiple />
     </div>
 
@@ -375,9 +532,11 @@
   <script>
     const dropzone = document.getElementById('dropzone');
     const fileInput = document.getElementById('fileInput');
+    const appendInput = document.getElementById('appendInput');
     const folderInput = document.getElementById('folderInput');
     const pickFileBtn = document.getElementById('pickFileBtn');
     const pickFolderBtn = document.getElementById('pickFolderBtn');
+    const appendBtn = document.getElementById('appendBtn');
     const resetBtn = document.getElementById('resetBtn');
     const statusBar = document.getElementById('statusBar');
     const appRoot = document.getElementById('appRoot');
@@ -385,8 +544,9 @@
     let dragCounter = 0;
     let currentRunId = 0;
     let jszipPromise = null;
+    let sessionRawEntries = [];
     let sessionUrls = [];
-    let stopActivePlayer = null;
+    let activeCleanups = [];
     let currentSpines = [];
     let currentJunk = [];
     let selectedSpineId = null;
@@ -409,6 +569,35 @@
       return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
     }
 
+    function pad2(n) {
+      return String(n).padStart(2, '0');
+    }
+
+    function formatTimestamp(ms, source) {
+      if (!ms || ms <= 0) return 'Không rõ';
+      const d = new Date(ms);
+      if (isNaN(d.getTime())) return 'Không rõ';
+      if (source === 'zip') {
+        return pad2(d.getUTCDate()) + '/' + pad2(d.getUTCMonth() + 1) + '/' + d.getUTCFullYear() + ' ' +
+          pad2(d.getUTCHours()) + ':' + pad2(d.getUTCMinutes()) + ':' + pad2(d.getUTCSeconds()) + ' (zip)';
+      }
+      return pad2(d.getDate()) + '/' + pad2(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' +
+        pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds()) + ' (máy)';
+    }
+
+    function formatDurationDiff(ms) {
+      const absSec = Math.round(Math.abs(ms) / 1000);
+      if (absSec < 60) return absSec + ' giây';
+      const mins = Math.round(absSec / 60);
+      if (mins < 60) return mins + ' phút';
+      const hours = Math.floor(mins / 60);
+      const remM = mins % 60;
+      if (hours < 24) return hours + ' giờ' + (remM ? ' ' + remM + ' phút' : '');
+      const days = Math.floor(hours / 24);
+      const remH = hours % 24;
+      return days + ' ngày' + (remH ? ' ' + remH + ' giờ' : '');
+    }
+
     function getDir(path) {
       const norm = String(path).replace(/\\/g, '/');
       const idx = norm.lastIndexOf('/');
@@ -420,45 +609,66 @@
       return idx > 0 ? fileName.slice(0, idx) : fileName;
     }
 
+    function stripVersionSuffix(name) {
+      let s = String(name || '').trim();
+      s = s.replace(/\s*\(\d+\)\s*$/, '');
+      s = s.replace(/[_\-\s]+(v\d+(\.\d+)*|rev\d+|r\d+|final|export|new|old|fix|fixed|backup|bak|copy)$/i, '');
+      return s.trim();
+    }
+
+    function stripImageExt(name) {
+      return String(name || '').replace(/\.(png|jpg|jpeg|webp)$/i, '');
+    }
+
+    function loadScript(src) {
+      return new Promise((resolve) => {
+        const s = document.createElement('script');
+        s.src = src;
+        s.onload = () => resolve(typeof JSZip !== 'undefined');
+        s.onerror = () => resolve(false);
+        document.head.appendChild(s);
+      });
+    }
+
     function loadJSZip() {
       if (typeof JSZip !== 'undefined') return Promise.resolve(true);
       if (jszipPromise) return jszipPromise;
-      jszipPromise = new Promise((resolve) => {
-        const s = document.createElement('script');
-        s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
-        s.onload = () => resolve(typeof JSZip !== 'undefined');
-        s.onerror = () => {
-          jszipPromise = null;
-          resolve(false);
-        };
-        document.head.appendChild(s);
-      });
+      jszipPromise = (async () => {
+        const ok1 = await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js');
+        if (ok1) return true;
+        const ok2 = await loadScript('https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js');
+        if (ok2) return true;
+        jszipPromise = null;
+        return false;
+      })();
       return jszipPromise;
     }
 
-    function clearPlayer() {
-      if (typeof stopActivePlayer === 'function') {
-        stopActivePlayer();
-        stopActivePlayer = null;
+    function clearActive() {
+      for (const fn of activeCleanups) {
+        try { fn(); } catch (_) {}
       }
+      activeCleanups = [];
     }
 
-    function clearSession() {
-      clearPlayer();
+    function clearRenderedSession() {
+      clearActive();
       for (const u of sessionUrls) URL.revokeObjectURL(u);
       sessionUrls = [];
       currentSpines = [];
       currentJunk = [];
-      selectedSpineId = null;
       appRoot.innerHTML = '';
     }
 
     function resetAll() {
       currentRunId++;
-      clearSession();
+      clearRenderedSession();
+      sessionRawEntries = [];
+      selectedSpineId = null;
       dragCounter = 0;
       dropzone.classList.remove('dragover');
       fileInput.value = '';
+      appendInput.value = '';
       folderInput.value = '';
       showStatus('Đã xóa tất cả. Sẵn sàng — kéo thả hoặc chọn bộ file mới.', 'ok');
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -472,21 +682,13 @@
       showStatus('Lỗi xử lý: ' + msg, 'err');
     });
 
-    showStatus('Sẵn sàng — hỗ trợ kéo thả .zip, thư mục project, .json + .atlas + images/ hoặc .spine.', 'ok');
+    showStatus('Sẵn sàng — hỗ trợ kéo thả cùng lúc nhiều file .zip, thư mục project, .json + .atlas + .png hoặc .spine.', 'ok');
     loadJSZip();
 
-    pickFileBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      fileInput.click();
-    });
-    pickFolderBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      folderInput.click();
-    });
-    resetBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      resetAll();
-    });
+    pickFileBtn.addEventListener('click', (e) => { e.stopPropagation(); fileInput.click(); });
+    pickFolderBtn.addEventListener('click', (e) => { e.stopPropagation(); folderInput.click(); });
+    appendBtn.addEventListener('click', (e) => { e.stopPropagation(); appendInput.click(); });
+    resetBtn.addEventListener('click', (e) => { e.stopPropagation(); resetAll(); });
     dropzone.addEventListener('click', () => fileInput.click());
 
     window.addEventListener('dragenter', (e) => {
@@ -531,7 +733,13 @@
           entries.push(...collected);
         }
       } else if (fallbackFiles.length > 0) {
-        entries = fallbackFiles.map((f) => ({ path: f.webkitRelativePath || f.name, file: f }));
+        entries = fallbackFiles.map((f) => ({
+          path: f.webkitRelativePath || f.name,
+          file: f,
+          mtime: f.lastModified || 0,
+          mtimeSource: 'file',
+          fromZip: null
+        }));
       }
 
       if (runId !== currentRunId) return;
@@ -540,18 +748,20 @@
         return;
       }
 
-      if (entries.length === 1 && entries[0].file.name.toLowerCase().endsWith('.zip')) {
-        await processZip(entries[0].file, runId);
-      } else {
-        await processEntries(entries, runId);
-      }
+      await ingestEntries(entries, false, runId);
     });
 
     async function readEntry(entry, prefix) {
       if (entry.isFile) {
         return new Promise((resolve) => {
           entry.file(
-            (file) => resolve([{ path: prefix + file.name, file }]),
+            (file) => resolve([{
+              path: prefix + file.name,
+              file,
+              mtime: file.lastModified || 0,
+              mtimeSource: 'file',
+              fromZip: null
+            }]),
             () => resolve([])
           );
         });
@@ -576,58 +786,110 @@
       return [];
     }
 
+    function mapInputFiles(fileList) {
+      return Array.from(fileList || []).map((f) => ({
+        path: f.webkitRelativePath || f.name,
+        file: f,
+        mtime: f.lastModified || 0,
+        mtimeSource: 'file',
+        fromZip: null
+      }));
+    }
+
     fileInput.addEventListener('change', async (e) => {
-      const files = Array.from(e.target.files || []);
+      const entries = mapInputFiles(e.target.files);
       fileInput.value = '';
-      if (!files.length) return;
-      if (files.length === 1 && files[0].name.toLowerCase().endsWith('.zip')) {
-        await processZip(files[0]);
-      } else {
-        await processEntries(files.map((f) => ({ path: f.webkitRelativePath || f.name, file: f })));
-      }
+      if (!entries.length) return;
+      await ingestEntries(entries, false, ++currentRunId);
+    });
+
+    appendInput.addEventListener('change', async (e) => {
+      const entries = mapInputFiles(e.target.files);
+      appendInput.value = '';
+      if (!entries.length) return;
+      await ingestEntries(entries, true, ++currentRunId);
     });
 
     folderInput.addEventListener('change', async (e) => {
-      const files = Array.from(e.target.files || []);
+      const entries = mapInputFiles(e.target.files);
       folderInput.value = '';
-      if (files.length) {
-        await processEntries(files.map((f) => ({ path: f.webkitRelativePath || f.name, file: f })));
-      }
+      if (!entries.length) return;
+      await ingestEntries(entries, false, ++currentRunId);
     });
 
-    async function processZip(zipFile, existingRunId) {
-      const runId = existingRunId !== undefined ? existingRunId : ++currentRunId;
-      clearSession();
-      showStatus('Đang đọc file .zip: ' + zipFile.name + '...', '');
+    async function ingestEntries(rawIncoming, isAppend, runId) {
+      const zipItems = [];
+      const normalItems = [];
 
-      const ok = await loadJSZip();
-      if (runId !== currentRunId) return;
-      if (!ok) {
-        showStatus('Không tải được thư viện đọc .zip (JSZip). Hãy giải nén file rồi chọn cả thư mục.', 'err');
-        return;
-      }
-
-      try {
-        const zip = await JSZip.loadAsync(zipFile);
-        if (runId !== currentRunId) return;
-        const entries = [];
-        for (const [path, obj] of Object.entries(zip.files)) {
-          if (obj.dir) continue;
-          const blob = await obj.async('blob');
-          if (runId !== currentRunId) return;
-          const fileName = path.split('/').pop();
-          entries.push({ path: path.replace(/\\/g, '/'), file: new File([blob], fileName, { type: blob.type }) });
+      for (const item of rawIncoming) {
+        if (item.file.name.toLowerCase().endsWith('.zip')) {
+          zipItems.push(item);
+        } else {
+          normalItems.push({
+            path: item.path.replace(/\\/g, '/'),
+            file: item.file,
+            mtime: item.mtime || item.file.lastModified || 0,
+            mtimeSource: item.mtimeSource || 'file',
+            fromZip: item.fromZip || null
+          });
         }
-        await processEntries(entries, runId);
-      } catch (err) {
-        if (runId !== currentRunId) return;
-        showStatus('Lỗi đọc file ZIP: ' + err.message, 'err');
       }
+
+      const unpacked = [];
+      if (zipItems.length > 0) {
+        showStatus('Đang giải nén ' + zipItems.length + ' file .zip...', '');
+        const ok = await loadJSZip();
+        if (runId !== currentRunId) return;
+        if (!ok) {
+          showStatus('Không tải được thư viện đọc .zip (JSZip). Hãy giải nén file rồi chọn cả thư mục.', 'err');
+          return;
+        }
+        for (const zi of zipItems) {
+          try {
+            const zip = await JSZip.loadAsync(zi.file);
+            if (runId !== currentRunId) return;
+            for (const [p, obj] of Object.entries(zip.files)) {
+              if (obj.dir) continue;
+              const blob = await obj.async('blob');
+              if (runId !== currentRunId) return;
+              const fileName = p.split('/').pop();
+              const zipMs = (obj.date instanceof Date && !isNaN(obj.date.getTime())) ? obj.date.getTime() : 0;
+              unpacked.push({
+                path: p.replace(/\\/g, '/'),
+                file: new File([blob], fileName, { type: blob.type, lastModified: zipMs || Date.now() }),
+                mtime: zipMs,
+                mtimeSource: zipMs ? 'zip' : 'none',
+                fromZip: zi.file.name
+              });
+            }
+          } catch (err) {
+            if (runId !== currentRunId) return;
+            showStatus('Lỗi đọc ZIP (' + zi.file.name + '): ' + err.message, 'err');
+            return;
+          }
+        }
+      }
+
+      const incoming = normalItems.concat(unpacked);
+      if (isAppend && sessionRawEntries.length > 0) {
+        const merged = new Map();
+        for (const e of sessionRawEntries) merged.set(e.path.toLowerCase(), e);
+        for (const e of incoming) merged.set(e.path.toLowerCase(), e);
+        sessionRawEntries = Array.from(merged.values());
+      } else {
+        sessionRawEntries = incoming;
+      }
+
+      await processEntries(sessionRawEntries, runId);
     }
 
-    async function processEntries(entries, existingRunId) {
-      const runId = existingRunId !== undefined ? existingRunId : ++currentRunId;
-      clearSession();
+    async function processEntries(entries, runId) {
+      const prevSelectedName = (() => {
+        const s = currentSpines.find((x) => x.id === selectedSpineId);
+        return s ? s.name : null;
+      })();
+
+      clearRenderedSession();
 
       const junkRegex = /(thumbs\.db|\.ds_store|desktop\.ini)$/i;
       const imgRegex = /\.(png|jpg|jpeg|webp)$/i;
@@ -637,6 +899,7 @@
       const atlasEntries = [];
       const spineProjectEntries = [];
       const skelEntries = [];
+      const noteEntries = [];
       const imageEntries = [];
       const junkFiles = [];
 
@@ -653,6 +916,8 @@
           spineProjectEntries.push({ ...item, path: normPath });
         } else if (lower.endsWith('.skel')) {
           skelEntries.push({ ...item, path: normPath });
+        } else if (lower.endsWith('.txt')) {
+          noteEntries.push({ ...item, path: normPath });
         } else if (imgRegex.test(lower)) {
           const url = URL.createObjectURL(item.file);
           sessionUrls.push(url);
@@ -660,6 +925,9 @@
             path: normPath,
             dir: getDir(normPath),
             file: item.file,
+            mtime: item.mtime || 0,
+            mtimeSource: item.mtimeSource || 'none',
+            fromZip: item.fromZip || null,
             url,
             imgPromise: null,
             img: null
@@ -667,14 +935,12 @@
         }
       }
 
-      // Đọc các file .json hợp lệ của Spine
       const spineJsons = [];
       for (const jf of jsonEntries) {
         try {
           const text = await jf.file.text();
           if (runId !== currentRunId) return;
-          const cleanText = text.replace(/^\uFEFF/, '');
-          const data = JSON.parse(cleanText);
+          const data = JSON.parse(text.replace(/^\uFEFF/, ''));
           if (data && typeof data === 'object' && data.skeleton && (data.bones || data.animations || data.slots)) {
             spineJsons.push({
               ...jf,
@@ -686,7 +952,6 @@
         } catch (_) {}
       }
 
-      // Đọc các file .atlas
       const parsedAtlases = [];
       for (const af of atlasEntries) {
         try {
@@ -702,9 +967,24 @@
         } catch (_) {}
       }
 
-      // Tạo danh sách các mục Spine (gộp .spine và .json cùng tên/thư mục nếu trùng)
+      const parsedNotes = [];
+      for (const nf of noteEntries) {
+        if (nf.file.size > 50000) continue;
+        try {
+          const text = await nf.file.text();
+          if (runId !== currentRunId) return;
+          parsedNotes.push({
+            path: nf.path,
+            dir: getDir(nf.path),
+            name: nf.file.name,
+            text: text.replace(/^\uFEFF/, '').trim()
+          });
+        } catch (_) {}
+      }
+
       const spineMap = new Map();
       const spines = [];
+      const usedAtlasPaths = new Set();
       let nextId = 1;
 
       for (const sj of spineJsons) {
@@ -716,62 +996,177 @@
           duration: computeAnimationDuration(animObj[name]),
           data: animObj[name]
         }));
+        const atlasRes = findBestAtlas(sj, parsedAtlases, usedAtlasPaths, spineJsons.length);
+        const atlasMatch = atlasRes ? atlasRes.atlas : null;
+        if (atlasMatch) usedAtlasPaths.add(atlasMatch.path);
 
-        // Tìm atlas khớp nhất
-        const atlasMatch = findBestAtlas(sj, parsedAtlases);
+        const featCount = countAdvancedAttachments(sj.data);
+        const skinsCount = Array.isArray(sj.data.skins)
+          ? sj.data.skins.length
+          : Object.keys(sj.data.skins || {}).length;
 
         const rec = {
           id: 'sp_' + (nextId++),
           name: sj.baseName,
           dir: sj.dir,
+          extraDirs: [],
           type: 'json',
           path: sj.path,
+          file: sj.file,
+          mtime: sj.mtime || 0,
+          mtimeSource: sj.mtimeSource || 'none',
+          fromZip: sj.fromZip || null,
           version: sj.data.skeleton.spine || 'N/A',
+          skelImagesPath: sj.data.skeleton.images || '',
+          skelWidth: Math.round(sj.data.skeleton.width || 0),
+          skelHeight: Math.round(sj.data.skeleton.height || 0),
+          bonesCount: (sj.data.bones || []).length,
+          slotsCount: (sj.data.slots || []).length,
+          skinsCount,
+          eventsCount: Object.keys(sj.data.events || {}).length,
+          meshCount: featCount.mesh,
+          clippingCount: featCount.clipping,
           size: sj.file.size,
           data: sj.data,
           atlas: atlasMatch ? atlasMatch.atlas : null,
           atlasPath: atlasMatch ? atlasMatch.path : null,
+          atlasFile: atlasMatch ? atlasMatch.file : null,
+          atlasBaseName: atlasMatch ? atlasMatch.baseName : null,
+          atlasMtime: atlasMatch ? (atlasMatch.mtime || 0) : 0,
+          atlasMtimeSource: atlasMatch ? (atlasMatch.mtimeSource || 'none') : 'none',
+          atlasFromZip: atlasMatch ? (atlasMatch.fromZip || null) : null,
+          atlasMatchReason: atlasRes ? atlasRes.reason : null,
           hasSpineFile: false,
           spinePath: null,
+          spineFile: null,
+          spineBaseName: null,
+          spineDir: null,
+          spineMtime: 0,
+          spineMtimeSource: 'none',
+          spineFromZip: null,
+          spineMatchReason: null,
+          notes: [],
           animInfos,
           images: [],
+          atlasImages: [],
+          sourceImages: [],
           sequences: [],
-          badNames: []
+          badNames: [],
+          binaryScan: null,
+          mismatchResult: null
         };
         spineMap.set(key, rec);
         spines.push(rec);
       }
 
-      for (const sp of spineProjectEntries) {
-        const baseName = getBaseName(sp.file.name);
-        const dir = getDir(sp.path);
+      // Ghép file .spine vào .json (ưu tiên trùng thư mục + tên, rồi trùng tên, rồi bỏ hậu tố _v2/final, cuối cùng nếu còn đúng 1-1)
+      const jsonSpines = spines.filter((s) => s.type === 'json');
+      const unpairedSpineEntries = [];
+
+      for (const spEntry of spineProjectEntries) {
+        const baseName = getBaseName(spEntry.file.name);
+        const dir = getDir(spEntry.path);
         const key = (dir + baseName).toLowerCase();
-        if (spineMap.has(key)) {
-          const existing = spineMap.get(key);
-          existing.hasSpineFile = true;
-          existing.spinePath = sp.path;
-        } else {
-          const rec = {
-            id: 'sp_' + (nextId++),
-            name: baseName,
-            dir,
-            type: 'spine',
-            path: sp.path,
-            version: null,
-            size: sp.file.size,
-            data: null,
-            atlas: null,
-            atlasPath: null,
-            hasSpineFile: true,
-            spinePath: sp.path,
-            animInfos: [],
-            images: [],
-            sequences: [],
-            badNames: []
-          };
-          spineMap.set(key, rec);
-          spines.push(rec);
+        let existing = spineMap.get(key) || null;
+        let matchReason = 'exact';
+
+        if (!existing) {
+          const sameName = jsonSpines.filter((s) => !s.hasSpineFile && s.name.toLowerCase() === baseName.toLowerCase());
+          if (sameName.length === 1) {
+            existing = sameName[0];
+            matchReason = 'same-name';
+          }
         }
+        if (!existing) {
+          const strippedSp = stripVersionSuffix(baseName).toLowerCase();
+          if (strippedSp) {
+            const sameDirStripped = jsonSpines.filter(
+              (s) => !s.hasSpineFile && s.dir.toLowerCase() === dir.toLowerCase() && stripVersionSuffix(s.name).toLowerCase() === strippedSp
+            );
+            if (sameDirStripped.length === 1) {
+              existing = sameDirStripped[0];
+              matchReason = 'fuzzy-dir';
+            } else {
+              const anyStripped = jsonSpines.filter(
+                (s) => !s.hasSpineFile && stripVersionSuffix(s.name).toLowerCase() === strippedSp
+              );
+              if (anyStripped.length === 1) {
+                existing = anyStripped[0];
+                matchReason = 'fuzzy';
+              }
+            }
+          }
+        }
+
+        if (existing) {
+          attachSpineToRecord(existing, spEntry, baseName, dir, matchReason);
+        } else {
+          unpairedSpineEntries.push({ entry: spEntry, baseName, dir });
+        }
+      }
+
+      // Lượt ghép dự phòng 1-1: cùng thư mục hoặc cả phiên chỉ còn 1 .spine & 1 .json chưa ghép
+      const stillUnpaired = [];
+      for (const item of unpairedSpineEntries) {
+        const freeSameDir = jsonSpines.filter((s) => !s.hasSpineFile && s.dir.toLowerCase() === item.dir.toLowerCase());
+        if (freeSameDir.length === 1 && unpairedSpineEntries.filter((u) => u.dir.toLowerCase() === item.dir.toLowerCase()).length === 1) {
+          attachSpineToRecord(freeSameDir[0], item.entry, item.baseName, item.dir, 'only-in-dir');
+        } else {
+          stillUnpaired.push(item);
+        }
+      }
+      const freeAllJson = jsonSpines.filter((s) => !s.hasSpineFile);
+      if (stillUnpaired.length === 1 && freeAllJson.length === 1) {
+        attachSpineToRecord(freeAllJson[0], stillUnpaired[0].entry, stillUnpaired[0].baseName, stillUnpaired[0].dir, 'only-one');
+        stillUnpaired.length = 0;
+      }
+
+      for (const item of stillUnpaired) {
+        const spEntry = item.entry;
+        const rec = {
+          id: 'sp_' + (nextId++),
+          name: item.baseName,
+          dir: item.dir,
+          extraDirs: [],
+          type: 'spine',
+          path: spEntry.path,
+          file: spEntry.file,
+          mtime: spEntry.mtime || 0,
+          mtimeSource: spEntry.mtimeSource || 'none',
+          fromZip: spEntry.fromZip || null,
+          version: null,
+          skelImagesPath: '',
+          size: spEntry.file.size,
+          data: null,
+          atlas: null,
+          atlasPath: null,
+          atlasFile: null,
+          atlasBaseName: null,
+          atlasMtime: 0,
+          atlasMtimeSource: 'none',
+          atlasFromZip: null,
+          atlasMatchReason: null,
+          hasSpineFile: true,
+          spinePath: spEntry.path,
+          spineFile: spEntry.file,
+          spineBaseName: item.baseName,
+          spineDir: item.dir,
+          spineMtime: spEntry.mtime || 0,
+          spineMtimeSource: spEntry.mtimeSource || 'none',
+          spineFromZip: spEntry.fromZip || null,
+          spineMatchReason: 'standalone',
+          notes: [],
+          animInfos: [],
+          images: [],
+          atlasImages: [],
+          sourceImages: [],
+          sequences: [],
+          badNames: [],
+          binaryScan: null,
+          mismatchResult: null
+        };
+        spineMap.set((item.dir + item.baseName).toLowerCase(), rec);
+        spines.push(rec);
       }
 
       for (const sk of skelEntries) {
@@ -783,72 +1178,204 @@
           if (runId !== currentRunId) return;
           const headText = new TextDecoder('latin1').decode(new Uint8Array(buf.slice(0, 64)));
           const m = headText.match(/(\d+\.\d+\.\d+(?:-beta)?)/);
+          const atlasRes = findBestAtlas({ dir, baseName }, parsedAtlases, usedAtlasPaths, 1);
+          const atlasMatch = atlasRes ? atlasRes.atlas : null;
+          if (atlasMatch) usedAtlasPaths.add(atlasMatch.path);
           const rec = {
             id: 'sp_' + (nextId++),
             name: baseName,
             dir,
+            extraDirs: [],
             type: 'skel',
             path: sk.path,
+            file: sk.file,
+            mtime: sk.mtime || 0,
+            mtimeSource: sk.mtimeSource || 'none',
+            fromZip: sk.fromZip || null,
             version: m ? m[1] : 'Binary',
+            skelImagesPath: '',
             size: sk.file.size,
             data: null,
-            atlas: null,
-            atlasPath: null,
+            atlas: atlasMatch ? atlasMatch.atlas : null,
+            atlasPath: atlasMatch ? atlasMatch.path : null,
+            atlasFile: atlasMatch ? atlasMatch.file : null,
+            atlasBaseName: atlasMatch ? atlasMatch.baseName : null,
+            atlasMtime: atlasMatch ? (atlasMatch.mtime || 0) : 0,
+            atlasMtimeSource: atlasMatch ? (atlasMatch.mtimeSource || 'none') : 'none',
+            atlasFromZip: atlasMatch ? (atlasMatch.fromZip || null) : null,
+            atlasMatchReason: atlasRes ? atlasRes.reason : null,
             hasSpineFile: false,
             spinePath: null,
+            spineFile: null,
+            spineBaseName: null,
+            spineDir: null,
+            spineMtime: 0,
+            spineMtimeSource: 'none',
+            spineFromZip: null,
+            spineMatchReason: null,
+            notes: [],
             animInfos: [],
             images: [],
+            atlasImages: [],
+            sourceImages: [],
             sequences: [],
-            badNames: []
+            badNames: [],
+            binaryScan: null,
+            mismatchResult: null
           };
           spineMap.set(key, rec);
           spines.push(rec);
         }
       }
 
-      // Nếu người dùng chỉ thả ảnh rời (không có .spine/.json/.skel)
+      // Nếu chỉ có .atlas (không có .json / .spine / .skel)
+      if (!spines.length && parsedAtlases.length) {
+        for (const af of parsedAtlases) {
+          spines.push({
+            id: 'sp_' + (nextId++),
+            name: af.baseName,
+            dir: af.dir,
+            extraDirs: [],
+            type: 'atlas-only',
+            path: af.path,
+            file: af.file,
+            mtime: af.mtime || 0,
+            mtimeSource: af.mtimeSource || 'none',
+            fromZip: af.fromZip || null,
+            version: null,
+            skelImagesPath: '',
+            size: af.file.size,
+            data: null,
+            atlas: af.atlas,
+            atlasPath: af.path,
+            atlasFile: af.file,
+            atlasBaseName: af.baseName,
+            atlasMtime: af.mtime || 0,
+            atlasMtimeSource: af.mtimeSource || 'none',
+            atlasFromZip: af.fromZip || null,
+            atlasMatchReason: 'standalone',
+            hasSpineFile: false,
+            spinePath: null,
+            spineFile: null,
+            spineBaseName: null,
+            spineDir: null,
+            spineMtime: 0,
+            spineMtimeSource: 'none',
+            spineFromZip: null,
+            spineMatchReason: null,
+            notes: [],
+            animInfos: [],
+            images: [],
+            atlasImages: [],
+            sourceImages: [],
+            sequences: [],
+            badNames: [],
+            binaryScan: null,
+            mismatchResult: null
+          });
+        }
+      }
+
       if (!spines.length && imageEntries.length) {
         spines.push({
           id: 'sp_imgs',
           name: 'Ảnh rời / Chuỗi frame',
           dir: '',
+          extraDirs: [],
           type: 'images',
           path: '(không có file .spine hoặc .json)',
+          file: null,
+          mtime: 0,
+          mtimeSource: 'none',
+          fromZip: null,
           version: null,
+          skelImagesPath: '',
           size: imageEntries.reduce((s, i) => s + i.file.size, 0),
           data: null,
           atlas: null,
           atlasPath: null,
+          atlasFile: null,
+          atlasBaseName: null,
+          atlasMtime: 0,
+          atlasMtimeSource: 'none',
+          atlasFromZip: null,
+          atlasMatchReason: null,
           hasSpineFile: false,
           spinePath: null,
+          spineFile: null,
+          spineBaseName: null,
+          spineDir: null,
+          spineMtime: 0,
+          spineMtimeSource: 'none',
+          spineFromZip: null,
+          spineMatchReason: null,
+          notes: [],
           animInfos: [],
           images: [],
+          atlasImages: [],
+          sourceImages: [],
           sequences: [],
-          badNames: []
+          badNames: [],
+          binaryScan: null,
+          mismatchResult: null
         });
       }
 
-      // Gắn từng ảnh về ĐÚNG thư mục Spine sâu nhất khớp với nó
-      const uniqueDirs = Array.from(new Set(spines.map((s) => s.dir))).sort((a, b) => b.length - a.length);
+      // Gắn ghi chú .txt về đúng Spine
+      for (const note of parsedNotes) {
+        if (!note.text) continue;
+        let target = spines.find((s) => s.dir.toLowerCase() === note.dir.toLowerCase());
+        if (!target) {
+          target = spines.find((s) => note.name.toLowerCase().startsWith(s.name.toLowerCase()));
+        }
+        if (target) target.notes.push(note);
+      }
+
+      // Gắn từng ảnh về đúng thư mục Spine sâu nhất (gồm cả spineDir nếu .spine ở folder nguồn riêng)
+      const dirOwners = [];
+      for (const s of spines) {
+        dirOwners.push({ dir: s.dir, spine: s });
+        for (const ed of s.extraDirs) {
+          if (ed.toLowerCase() !== s.dir.toLowerCase()) {
+            dirOwners.push({ dir: ed, spine: s });
+          }
+        }
+      }
+      const uniqueDirs = Array.from(new Set(dirOwners.map((x) => x.dir))).sort((a, b) => b.length - a.length);
+
       for (const img of imageEntries) {
         let matchedDir = null;
         for (const d of uniqueDirs) {
-          if (d === '' || img.path.startsWith(d)) {
+          if (d === '' || img.path.toLowerCase().startsWith(d.toLowerCase())) {
             matchedDir = d;
             break;
           }
         }
         if (matchedDir === null && spines.length === 1) matchedDir = spines[0].dir;
-        for (const s of spines) {
-          if (s.dir === matchedDir) {
-            s.images.push(img);
-            if (!safeNameRegex.test(img.path)) s.badNames.push(img.path);
+        const assignedIds = new Set();
+        for (const owner of dirOwners) {
+          if (owner.dir === matchedDir && !assignedIds.has(owner.spine.id)) {
+            assignedIds.add(owner.spine.id);
+            owner.spine.images.push(img);
+            if (!safeNameRegex.test(img.path)) owner.spine.badNames.push(img.path);
           }
         }
       }
 
+      // Phân loại ảnh trang atlas vs ảnh nguồn images/
       for (const s of spines) {
-        s.sequences = detectSequences(s.images);
+        const atlasPageNames = new Set((s.atlas ? s.atlas.pages : []).map((p) => p.name.split('/').pop().toLowerCase()));
+        for (const img of s.images) {
+          const fname = img.file.name.toLowerCase();
+          const inImagesFolder = /(^|\/)images\//i.test(img.path);
+          if (atlasPageNames.has(fname) && !inImagesFolder) {
+            s.atlasImages.push(img);
+          } else {
+            s.sourceImages.push(img);
+          }
+        }
+        // Fallback: nếu atlas page nằm trong thư mục images/ vẫn giữ tham chiếu trong s.images để tra cứu
+        s.sequences = detectSequences(s.sourceImages.length ? s.sourceImages : s.images);
       }
 
       spines.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
@@ -856,44 +1383,819 @@
       currentJunk = junkFiles;
 
       if (!spines.length) {
-        showStatus('Không tìm thấy file .json Spine, .spine, .skel hoặc ảnh hợp lệ nào.', 'warn');
+        showStatus('Không tìm thấy file .json Spine, .spine, .skel, .atlas hoặc ảnh hợp lệ nào.', 'warn');
         return;
+      }
+
+      // Tính kiểm tra lệch ban đầu ngay lập tức (chưa chờ ảnh PNG load xong)
+      for (const s of spines) {
+        s.mismatchResult = evaluateMismatch(s);
       }
 
       const jsonCount = spines.filter((s) => s.type === 'json').length;
       const spineOnlyCount = spines.filter((s) => s.type === 'spine').length;
       const totalAnims = spines.reduce((sum, s) => sum + s.animInfos.length, 0);
       showStatus(
-        'Đã đọc ' + entries.length + ' file — Tìm thấy ' + spines.length + ' Spine (' +
-        jsonCount + ' có dữ liệu anim JSON với ' + totalAnims + ' anim, ' +
-        spineOnlyCount + ' chỉ có file .spine)' +
+        'Đã đọc ' + entries.length + ' file — ' + spines.length + ' Spine (' +
+        jsonCount + ' có .json với ' + totalAnims + ' anim chuẩn, ' +
+        spineOnlyCount + ' chỉ có .spine)' +
         (junkFiles.length ? ', ' + junkFiles.length + ' file rác.' : '.'),
         jsonCount > 0 ? 'ok' : (spineOnlyCount > 0 ? 'warn' : 'ok')
       );
 
-      selectedSpineId = spines[0].id;
+      const matchedPrev = prevSelectedName ? spines.find((x) => x.name === prevSelectedName) : null;
+      selectedSpineId = matchedPrev ? matchedPrev.id : spines[0].id;
       renderWorkspace();
+
+      // Chạy kiểm tra bất đồng bộ: đo kích thước thật của trang .png + quét chuỗi phụ trên .spine (khi có cả .json)
+      runAsyncChecksForAllSpines(spines, runId);
     }
 
-    function findBestAtlas(sj, parsedAtlases) {
+    function attachSpineToRecord(rec, spEntry, baseName, dir, reason) {
+      rec.hasSpineFile = true;
+      rec.spinePath = spEntry.path;
+      rec.spineFile = spEntry.file;
+      rec.spineBaseName = baseName;
+      rec.spineDir = dir;
+      rec.spineMtime = spEntry.mtime || 0;
+      rec.spineMtimeSource = spEntry.mtimeSource || 'none';
+      rec.spineFromZip = spEntry.fromZip || null;
+      rec.spineMatchReason = reason;
+      if (dir.toLowerCase() !== rec.dir.toLowerCase() && !rec.extraDirs.includes(dir)) {
+        rec.extraDirs.push(dir);
+      }
+    }
+
+    async function runAsyncChecksForAllSpines(spines, runId) {
+      for (const s of spines) {
+        let changed = false;
+        // 1. Tải kích thước thật của các trang texture trong .atlas
+        if (s.atlas && s.images.length) {
+          const idx = buildImageLookup(s.images);
+          for (const page of s.atlas.pages) {
+            const match = findImageEntry(idx, page.name);
+            if (match && !match.img) {
+              await ensureLoadedImage(match);
+              if (runId !== currentRunId) return;
+              changed = true;
+            }
+          }
+        }
+        // 2. Nếu có cả .spine và .json thì quét thử chuỗi thô trong .spine để so chéo version / tên anim
+        if (s.type === 'json' && s.hasSpineFile && s.spineFile && !s.binaryScan) {
+          try {
+            s.binaryScan = await scanBinaryFile(s.spineFile, s.sourceImages);
+            if (runId !== currentRunId) return;
+            changed = true;
+          } catch (_) {
+            s.binaryScan = { error: true, headerHex: '', decompressedInfo: [], versions: [], candidates: [], allStringsLower: new Set(), imageRefs: [] };
+            changed = true;
+          }
+        }
+        if (changed) {
+          s.mismatchResult = evaluateMismatch(s);
+          updateLeftListBadges(s);
+          if (s.id === selectedSpineId) {
+            refreshActiveCheckCard(s);
+          }
+        }
+      }
+    }
+
+    function countAdvancedAttachments(skData) {
+      let mesh = 0;
+      let clipping = 0;
+      const scanSkinObj = (skinAtts) => {
+        if (!skinAtts || typeof skinAtts !== 'object') return;
+        for (const slotMap of Object.values(skinAtts)) {
+          if (!slotMap || typeof slotMap !== 'object') continue;
+          for (const att of Object.values(slotMap)) {
+            if (!att || typeof att !== 'object') continue;
+            if (att.type === 'mesh' || att.type === 'weightedmesh' || att.type === 'linkedmesh') mesh++;
+            else if (att.type === 'clipping') clipping++;
+          }
+        }
+      };
+      if (Array.isArray(skData.skins)) {
+        for (const s of skData.skins) scanSkinObj(s && s.attachments);
+      } else if (skData.skins && typeof skData.skins === 'object') {
+        for (const s of Object.values(skData.skins)) scanSkinObj(s);
+      }
+      return { mesh, clipping };
+    }
+
+    function findBestAtlas(sj, parsedAtlases, usedPaths, totalJsons) {
       if (!parsedAtlases.length) return null;
-      const sameDirSameName = parsedAtlases.find(
+      const available = parsedAtlases.filter((a) => !usedPaths.has(a.path));
+      const pool = available.length ? available : parsedAtlases;
+
+      const exact = pool.find(
         (a) => a.dir.toLowerCase() === sj.dir.toLowerCase() && a.baseName.toLowerCase() === sj.baseName.toLowerCase()
       );
-      if (sameDirSameName) return sameDirSameName;
-      const sameDir = parsedAtlases.find((a) => a.dir.toLowerCase() === sj.dir.toLowerCase());
-      if (sameDir) return sameDir;
-      const sameName = parsedAtlases.find((a) => a.baseName.toLowerCase() === sj.baseName.toLowerCase());
-      return sameName || null;
+      if (exact) return { atlas: exact, reason: 'exact' };
+
+      const sameDir = pool.filter((a) => a.dir.toLowerCase() === sj.dir.toLowerCase());
+      if (sameDir.length === 1) return { atlas: sameDir[0], reason: 'same-dir' };
+
+      const sameName = pool.find((a) => a.baseName.toLowerCase() === sj.baseName.toLowerCase());
+      if (sameName) return { atlas: sameName, reason: 'same-name' };
+
+      const stripped = stripVersionSuffix(sj.baseName).toLowerCase();
+      if (stripped) {
+        const fuzzy = pool.find((a) => stripVersionSuffix(a.baseName).toLowerCase() === stripped);
+        if (fuzzy) return { atlas: fuzzy, reason: 'fuzzy' };
+      }
+
+      if (totalJsons === 1 && pool.length === 1) {
+        return { atlas: pool[0], reason: 'only-one' };
+      }
+      return null;
+    }
+
+    // ---------- LỚP KIỂM TRA LỆCH (.spine / images/ / .json / .atlas / .png) ----------
+    function collectJsonDrawableAttachments(skData) {
+      const results = [];
+      const seenKeys = new Set();
+      const nonDrawableTypes = new Set(['clipping', 'boundingbox', 'path', 'point']);
+
+      // Thu thập lookup cho linkedmesh parent
+      const allAttsBySlot = new Map();
+      const registerSkin = (skinAtts) => {
+        if (!skinAtts || typeof skinAtts !== 'object') return;
+        for (const [slotName, slotMap] of Object.entries(skinAtts)) {
+          if (!slotMap || typeof slotMap !== 'object') continue;
+          if (!allAttsBySlot.has(slotName)) allAttsBySlot.set(slotName, new Map());
+          const slotDict = allAttsBySlot.get(slotName);
+          for (const [attName, att] of Object.entries(slotMap)) {
+            if (!slotDict.has(attName)) slotDict.set(attName, att);
+          }
+        }
+      };
+
+      const skinList = Array.isArray(skData.skins)
+        ? skData.skins.map((s) => ({ name: (s && s.name) || 'default', atts: s && s.attachments }))
+        : Object.entries(skData.skins || {}).map(([name, atts]) => ({ name, atts }));
+
+      for (const s of skinList) registerSkin(s.atts);
+
+      for (const s of skinList) {
+        if (!s.atts || typeof s.atts !== 'object') continue;
+        for (const [slotName, slotMap] of Object.entries(s.atts)) {
+          if (!slotMap || typeof slotMap !== 'object') continue;
+          for (const [attName, att] of Object.entries(slotMap)) {
+            if (!att || typeof att !== 'object') continue;
+            if (nonDrawableTypes.has(att.type)) continue;
+
+            let targetPath = att.path || attName;
+            let seq = att.sequence || null;
+            if (att.type === 'linkedmesh' && !att.path && att.parent) {
+              const slotDict = allAttsBySlot.get(slotName);
+              const parentAtt = slotDict && slotDict.get(att.parent);
+              if (parentAtt) {
+                targetPath = parentAtt.path || att.parent;
+                if (!seq && parentAtt.sequence) seq = parentAtt.sequence;
+              }
+            }
+
+            const dedupKey = slotName + '::' + attName + '::' + targetPath;
+            if (seenKeys.has(dedupKey)) continue;
+            seenKeys.add(dedupKey);
+
+            const expandedPaths = [];
+            if (seq && typeof seq.count === 'number' && seq.count > 0 && seq.count <= 500) {
+              const start = typeof seq.start === 'number' ? seq.start : 1;
+              const digits = typeof seq.digits === 'number' ? seq.digits : 0;
+              for (let i = 0; i < seq.count; i++) {
+                const idxStr = String(start + i).padStart(digits, '0');
+                expandedPaths.push(targetPath + idxStr);
+              }
+            }
+
+            results.push({
+              skin: s.name,
+              slot: slotName,
+              attName,
+              attPath: targetPath,
+              type: att.type || 'region',
+              sequence: seq,
+              expandedPaths
+            });
+          }
+        }
+      }
+      return results;
+    }
+
+    function evaluateMismatch(sp) {
+      const groups = [];
+      const addGroup = (id, title) => {
+        const g = { id, title, items: [] };
+        groups.push(g);
+        return g;
+      };
+      const addItem = (group, level, msg, detailsLabel, detailsList) => {
+        group.items.push({
+          level,
+          msg,
+          detailsLabel: detailsLabel || null,
+          detailsList: Array.isArray(detailsList) && detailsList.length ? detailsList : null
+        });
+      };
+
+      const gExport = addGroup('export', '1. Nội bộ bộ export (.json ↔ .atlas ↔ .png)');
+      const gImages = addGroup('images', '2. Ảnh nguồn images/ ↔ .atlas / .json');
+      const gTime = addGroup('time', '3. Thời gian chỉnh sửa (Timestamp)');
+      const gNames = addGroup('names', '4. Tên file & hậu tố phiên bản');
+      const gBinary = addGroup('binary', '5. So chéo chuỗi thô trong .spine (tham khảo)');
+
+      const imgIdx = buildImageLookup(sp.images);
+      const drawableAtts = (sp.type === 'json' && sp.data) ? collectJsonDrawableAttachments(sp.data) : [];
+
+      // ========== NHÓM 1: NỘI BỘ BỘ EXPORT ==========
+      if (sp.type === 'json' && !sp.atlas) {
+        addItem(gExport, 'warn', 'Chưa có file .atlas đi kèm file .json nên chưa đối chiếu được vùng cắt (region) và kích thước trang .png.');
+      } else if (sp.atlas) {
+        // 1a. Kiểm tra đủ trang .png trong .atlas + hoa/thường + kích thước pixel
+        const missingPages = [];
+        const caseMismatchPages = [];
+        const sizeMismatchPages = [];
+        const boundsOverflowRegions = [];
+        const pendingPages = [];
+        const foundPages = [];
+
+        for (const page of sp.atlas.pages) {
+          const entry = findImageEntry(imgIdx, page.name);
+          if (!entry) {
+            missingPages.push(page.name);
+            continue;
+          }
+          foundPages.push({ page, entry });
+          const expectedBase = page.name.split('/').pop();
+          if (entry.file.name !== expectedBase) {
+            caseMismatchPages.push(page.name + ' ↔ ' + entry.file.name);
+          }
+          if (entry.img) {
+            const rw = entry.img.naturalWidth;
+            const rh = entry.img.naturalHeight;
+            if (page.width > 0 && page.height > 0 && (rw !== page.width || rh !== page.height)) {
+              sizeMismatchPages.push(page.name + ' (thật: ' + rw + '×' + rh + ', .atlas ghi: ' + page.width + '×' + page.height + ')');
+            }
+            // Kiểm tra từng region thuộc trang này có vượt ra ngoài biên ảnh PNG không
+            for (const reg of sp.atlas.regionList) {
+              if (reg.page !== page) continue;
+              const isRot90 = reg.rotate === 90 || reg.rotate === 270;
+              const rectW = isRot90 ? reg.h : reg.w;
+              const rectH = isRot90 ? reg.w : reg.h;
+              if (reg.x < 0 || reg.y < 0 || (reg.x + rectW > rw) || (reg.y + rectH > rh)) {
+                boundsOverflowRegions.push(reg.name + ' (' + reg.x + ',' + reg.y + ' +' + rectW + '×' + rectH + ' > ' + rw + '×' + rh + ')');
+              }
+            }
+          } else {
+            pendingPages.push(page.name);
+          }
+        }
+
+        if (missingPages.length) {
+          addItem(gExport, 'err', 'Thiếu ' + missingPages.length + '/' + sp.atlas.pages.length + ' trang texture khai báo trong .atlas.', 'Xem trang bị thiếu', missingPages);
+        } else {
+          addItem(gExport, 'ok', 'Có đủ ' + sp.atlas.pages.length + '/' + sp.atlas.pages.length + ' trang texture khai báo trong .atlas.');
+        }
+
+        if (caseMismatchPages.length) {
+          addItem(gExport, 'warn', 'Khác chữ hoa/thường tên trang ảnh (có thể lỗi trên Linux/Web).', 'Chi tiết khác tên', caseMismatchPages);
+        }
+
+        if (sizeMismatchPages.length) {
+          addItem(gExport, 'err', 'Kích thước ảnh .png thật KHÔNG KHỚP size: W,H trong .atlas (dấu hiệu gửi nhầm .png cũ kèm .atlas mới hoặc đã resize ảnh).', 'Chi tiết lệch kích thước', sizeMismatchPages);
+        } else if (pendingPages.length) {
+          addItem(gExport, 'info', 'Đang đọc kích thước thật của ' + pendingPages.length + ' trang .png...');
+        } else if (foundPages.length) {
+          addItem(gExport, 'ok', 'Kích thước pixel thật của toàn bộ ' + foundPages.length + ' trang .png khớp 100% với .atlas.');
+        }
+
+        if (boundsOverflowRegions.length) {
+          addItem(gExport, 'err', 'Có ' + boundsOverflowRegions.length + ' region trong .atlas cắt vượt ra ngoài kích thước thật của ảnh .png (chắc chắn .atlas và .png không khớp).', 'Xem region vượt biên', boundsOverflowRegions);
+        }
+
+        // Kiểm tra file trang PNG thừa ngoài thư mục images/ có dạng <baseName><số>.png
+        const atlasBaseLower = (sp.atlasBaseName || sp.name).toLowerCase();
+        const declaredPageBases = new Set(sp.atlas.pages.map((p) => p.name.split('/').pop().toLowerCase()));
+        const extraAtlasPngs = [];
+        for (const img of sp.images) {
+          const inImages = /(^|\/)images\//i.test(img.path);
+          if (inImages) continue;
+          const baseNoExt = getBaseName(img.file.name).toLowerCase();
+          if (!declaredPageBases.has(img.file.name.toLowerCase()) &&
+              (baseNoExt === atlasBaseLower || baseNoExt.startsWith(atlasBaseLower) && /^\d+$/.test(baseNoExt.slice(atlasBaseLower.length)))) {
+            extraAtlasPngs.push(img.path);
+          }
+        }
+        if (extraAtlasPngs.length) {
+          addItem(gExport, 'warn', 'Phát hiện ' + extraAtlasPngs.length + ' file ảnh giống trang texture thừa (không được khai báo trong .atlas).', 'Xem file thừa', extraAtlasPngs);
+        }
+
+        // 1b. Attachment trong .json ↔ region trong .atlas
+        if (sp.type === 'json') {
+          const missingInAtlas = [];
+          const matchedRegionNames = new Set();
+
+          for (const att of drawableAtts) {
+            if (att.sequence && att.expandedPaths.length) {
+              const baseReg = findAtlasRegion(sp.atlas, att.attName, att.attPath);
+              if (baseReg) {
+                matchedRegionNames.add(baseReg.name.toLowerCase());
+                continue;
+              }
+              const missSeq = [];
+              for (const ep of att.expandedPaths) {
+                const reg = findAtlasRegion(sp.atlas, ep, ep);
+                if (reg) matchedRegionNames.add(reg.name.toLowerCase());
+                else missSeq.push(ep);
+              }
+              if (missSeq.length) {
+                missingInAtlas.push(att.attPath + ' (thiếu ' + missSeq.length + '/' + att.expandedPaths.length + ' frame sequence)');
+              }
+            } else {
+              const reg = findAtlasRegion(sp.atlas, att.attName, att.attPath);
+              if (reg) matchedRegionNames.add(reg.name.toLowerCase());
+              else missingInAtlas.push(att.attPath + (att.attPath !== att.attName ? ' [slot: ' + att.slot + ', att: ' + att.attName + ']' : ' [slot: ' + att.slot + ']'));
+            }
+          }
+
+          if (missingInAtlas.length) {
+            addItem(gExport, 'err', 'Có ' + missingInAtlas.length + ' attachment trong .json KHÔNG CÓ region tương ứng trong .atlas.', 'Xem attachment thiếu region', missingInAtlas);
+          } else {
+            addItem(gExport, 'ok', 'Tất cả ' + drawableAtts.length + ' attachment trong .json đều tìm thấy region tương ứng trong .atlas.');
+          }
+
+          const unusedAtlasRegions = [];
+          for (const regName of Object.keys(sp.atlas.regions)) {
+            if (!matchedRegionNames.has(regName.toLowerCase())) {
+              unusedAtlasRegions.push(regName);
+            }
+          }
+          if (unusedAtlasRegions.length) {
+            addItem(gExport, 'info', 'Có ' + unusedAtlasRegions.length + ' region trong .atlas không được attachment nào trong .json dùng (có thể do export thừa ảnh hoặc region chưa gắn vào slot).', 'Xem region chưa dùng', unusedAtlasRegions);
+          }
+        }
+      }
+
+      if (sp.type === 'atlas-only') {
+        addItem(gExport, 'warn', 'Có file .atlas nhưng chưa có file .json đi kèm để đối chiếu attachment và animation.');
+      }
+
+      if (sp.type === 'spine') {
+        addItem(gExport, 'warn', 'Chưa có file export (.json / .atlas / .png) đi kèm file .spine — hãy kéo thả kèm zip export hoặc bấm "+ Thêm file / .zip".');
+      } else if (sp.type === 'skel') {
+        addItem(gExport, 'info', 'File .skel là định dạng nhị phân — chưa giải mã danh sách attachment để so từng region với .atlas.');
+      }
+
+      // ========== NHÓM 2: ẢNH NGUỒN images/ ↔ .atlas / .json ==========
+      const srcImgs = sp.sourceImages;
+      if (srcImgs.length === 0) {
+        addItem(gImages, 'info', 'Chưa có ảnh nguồn trong thư mục images/ đi kèm — bỏ qua đối chiếu ảnh nguồn ↔ .json/.atlas.');
+      } else if (sp.type !== 'json' && !sp.atlas) {
+        addItem(gImages, 'info', 'Đã có ' + srcImgs.length + ' ảnh nguồn trong images/. Cần thêm .json hoặc .atlas để đối chiếu ảnh thừa/thiếu.');
+      } else {
+        const srcExact = new Map();
+        const srcLower = new Map();
+        const srcByBase = new Map();
+        const srcUsedSet = new Set();
+
+        const getRelKey = (imgPath) => {
+          const m = imgPath.match(/(?:^|\/)images\/(.+)$/i);
+          const rel = m ? m[1] : imgPath.split('/').pop();
+          return stripImageExt(rel).replace(/\\/g, '/');
+        };
+
+        for (const img of srcImgs) {
+          const relKey = getRelKey(img.path);
+          srcExact.set(relKey, img);
+          const relLow = relKey.toLowerCase();
+          if (!srcLower.has(relLow)) srcLower.set(relLow, img);
+          const baseLow = getBaseName(img.file.name).toLowerCase();
+          if (!srcByBase.has(baseLow)) srcByBase.set(baseLow, []);
+          srcByBase.get(baseLow).push(img);
+        }
+
+        const findSrcForPath = (rawPath) => {
+          const cleaned = stripImageExt(String(rawPath || '').replace(/\\/g, '/'));
+          if (srcExact.has(cleaned)) return { img: srcExact.get(cleaned), kind: 'exact' };
+          const cleanedLow = cleaned.toLowerCase();
+          if (srcLower.has(cleanedLow)) return { img: srcLower.get(cleanedLow), kind: 'case-diff' };
+          const baseLow = cleanedLow.split('/').pop();
+          if (srcByBase.has(baseLow)) return { img: srcByBase.get(baseLow)[0], kind: 'base-only' };
+          return null;
+        };
+
+        if (sp.type === 'json') {
+          const missingInImages = [];
+          const pathOrCaseDiff = [];
+
+          for (const att of drawableAtts) {
+            if (att.sequence && att.expandedPaths.length) {
+              const missFrames = [];
+              for (const ep of att.expandedPaths) {
+                const hit = findSrcForPath(ep);
+                if (hit) {
+                  srcUsedSet.add(hit.img.path);
+                  if (hit.kind === 'case-diff') pathOrCaseDiff.push(ep + ' ↔ ' + getRelKey(hit.img.path));
+                } else {
+                  missFrames.push(ep);
+                }
+              }
+              if (missFrames.length) {
+                missingInImages.push(att.attPath + ' (thiếu ' + missFrames.length + '/' + att.expandedPaths.length + ' frame)');
+              }
+            } else {
+              const hit = findSrcForPath(att.attPath) || (att.attPath !== att.attName ? findSrcForPath(att.attName) : null);
+              if (hit) {
+                srcUsedSet.add(hit.img.path);
+                if (hit.kind === 'case-diff') pathOrCaseDiff.push(att.attPath + ' ↔ ' + getRelKey(hit.img.path));
+                else if (hit.kind === 'base-only') pathOrCaseDiff.push(att.attPath + ' ↔ ' + getRelKey(hit.img.path) + ' (khác thư mục con)');
+              } else {
+                missingInImages.push(att.attPath);
+              }
+            }
+          }
+
+          if (missingInImages.length) {
+            addItem(gImages, 'warn', 'Có ' + missingInImages.length + ' attachment trong .json không tìm thấy ảnh gốc trong images/ (có thể đã xóa/đổi tên ảnh hoặc thiếu thư mục con).', 'Xem attachment thiếu trong images/', missingInImages);
+          } else {
+            addItem(gImages, 'ok', 'Tất cả ' + drawableAtts.length + ' attachment trong .json đều có ảnh gốc tương ứng trong images/.');
+          }
+
+          if (pathOrCaseDiff.length) {
+            addItem(gImages, 'warn', 'Có ' + pathOrCaseDiff.length + ' ảnh khớp tên nhưng khác đường dẫn thư mục con hoặc khác chữ hoa/thường so với .json.', 'Xem chi tiết', pathOrCaseDiff);
+          }
+        }
+
+        // Đánh dấu thêm ảnh khớp tên region trong .atlas
+        const matchedAtlasSet = new Set();
+        if (sp.atlas) {
+          for (const regName of Object.keys(sp.atlas.regions)) {
+            const hit = findSrcForPath(regName);
+            if (hit) matchedAtlasSet.add(hit.img.path);
+          }
+        }
+
+        const unusedInBoth = [];
+        const onlyInAtlasNotJson = [];
+        for (const img of srcImgs) {
+          const inJson = srcUsedSet.has(img.path);
+          const inAtlas = matchedAtlasSet.has(img.path);
+          if (sp.type === 'json' && sp.atlas) {
+            if (!inJson && !inAtlas) unusedInBoth.push(getRelKey(img.path) + '.' + img.file.name.split('.').pop());
+            else if (!inJson && inAtlas) onlyInAtlasNotJson.push(getRelKey(img.path) + '.' + img.file.name.split('.').pop());
+          } else if (sp.type === 'json') {
+            if (!inJson) unusedInBoth.push(getRelKey(img.path) + '.' + img.file.name.split('.').pop());
+          } else if (sp.atlas) {
+            if (!inAtlas) unusedInBoth.push(getRelKey(img.path) + '.' + img.file.name.split('.').pop());
+          }
+        }
+
+        if (unusedInBoth.length) {
+          addItem(gImages, 'warn', 'Có ' + unusedInBoth.length + ' ảnh trong images/ CHƯA CÓ trong ' + (sp.type === 'json' && sp.atlas ? '.json/.atlas' : (sp.type === 'json' ? '.json' : '.atlas')) + ' (dấu hiệu đã thêm ảnh mới nhưng chưa export lại, hoặc ảnh thừa chưa dọn).', 'Xem danh sách ảnh chưa dùng', unusedInBoth);
+        } else {
+          addItem(gImages, 'ok', 'Toàn bộ ' + srcImgs.length + ' ảnh trong images/ đều có trong bộ export.');
+        }
+
+        if (onlyInAtlasNotJson.length) {
+          addItem(gImages, 'info', 'Có ' + onlyInAtlasNotJson.length + ' ảnh có trong .atlas nhưng chưa thấy gắn vào attachment nào trong .json.', 'Xem danh sách', onlyInAtlasNotJson);
+        }
+      }
+
+      // ========== NHÓM 3: THỜI GIAN CHỈNH SỬA (TIMESTAMP) ==========
+      const timeRows = [];
+      if (sp.hasSpineFile) {
+        timeRows.push({ label: '.spine', name: sp.spinePath.split('/').pop(), size: sp.spineFile.size, mtime: sp.spineMtime, src: sp.spineMtimeSource });
+      }
+      if (sp.type === 'json') {
+        timeRows.push({ label: '.json', name: sp.path.split('/').pop(), size: sp.size, mtime: sp.mtime, src: sp.mtimeSource });
+      } else if (sp.type === 'skel') {
+        timeRows.push({ label: '.skel', name: sp.path.split('/').pop(), size: sp.size, mtime: sp.mtime, src: sp.mtimeSource });
+      }
+      if (sp.atlas) {
+        timeRows.push({ label: '.atlas', name: sp.atlasPath.split('/').pop(), size: sp.atlasFile ? sp.atlasFile.size : 0, mtime: sp.atlasMtime, src: sp.atlasMtimeSource });
+        for (const p of sp.atlas.pages) {
+          const entry = findImageEntry(imgIdx, p.name);
+          if (entry) {
+            timeRows.push({ label: '.png (atlas)', name: entry.file.name, size: entry.file.size, mtime: entry.mtime, src: entry.mtimeSource });
+          }
+        }
+      }
+      let newestSrcImg = null;
+      for (const img of sp.sourceImages) {
+        if (img.mtime > 0 && (!newestSrcImg || img.mtime > newestSrcImg.mtime)) newestSrcImg = img;
+      }
+      if (newestSrcImg) {
+        timeRows.push({ label: 'images/ (mới nhất)', name: newestSrcImg.file.name, size: newestSrcImg.file.size, mtime: newestSrcImg.mtime, src: newestSrcImg.mtimeSource });
+      }
+
+      const tzCaveat = (a, b) => (a !== b && a !== 'none' && b !== 'none')
+        ? ' (lưu ý: 1 file lấy giờ từ zip, 1 file lấy giờ máy — có thể lệch múi giờ)'
+        : '';
+
+      const hasAnyTimeCheck = (sp.hasSpineFile && sp.type === 'json' && sp.spineMtime > 0 && sp.mtime > 0) ||
+        (sp.type === 'json' && sp.atlas && sp.mtime > 0 && sp.atlasMtime > 0) ||
+        (sp.type === 'json' && newestSrcImg && sp.mtime > 0);
+
+      if (!hasAnyTimeCheck) {
+        addItem(gTime, 'info', 'Chưa đủ cặp file có timestamp để so sánh thời gian chỉnh sửa.');
+      } else {
+        let timeAnyIssue = false;
+        const GRACE_MS = 60 * 1000;
+        const EXPORT_GAP_MS = 5 * 60 * 1000;
+
+        if (sp.hasSpineFile && sp.type === 'json' && sp.spineMtime > 0 && sp.mtime > 0) {
+          const diff = sp.spineMtime - sp.mtime;
+          if (diff > GRACE_MS) {
+            timeAnyIssue = true;
+            addItem(gTime, 'warn', 'File .spine MỚI HƠN file .json khoảng ' + formatDurationDiff(diff) + ' — nghi ngờ đã sửa .spine nhưng quên export lại' + tzCaveat(sp.spineMtimeSource, sp.mtimeSource) + '.');
+          } else {
+            addItem(gTime, 'ok', 'File .json không cũ hơn file .spine (' + (diff < -GRACE_MS ? '.json mới hơn ' + formatDurationDiff(diff) : 'sát nhau') + ')' + tzCaveat(sp.spineMtimeSource, sp.mtimeSource) + '.');
+          }
+        }
+
+        if (sp.type === 'json' && newestSrcImg && sp.mtime > 0) {
+          const diffImg = newestSrcImg.mtime - sp.mtime;
+          if (diffImg > GRACE_MS) {
+            timeAnyIssue = true;
+            addItem(gTime, 'warn', 'Ảnh nguồn mới nhất (' + newestSrcImg.file.name + ') MỚI HƠN .json khoảng ' + formatDurationDiff(diffImg) + ' — có thể đã thay art nhưng quên export lại' + tzCaveat(newestSrcImg.mtimeSource, sp.mtimeSource) + '.');
+          }
+        }
+
+        if (sp.type === 'json' && sp.atlas && sp.mtime > 0 && sp.atlasMtime > 0) {
+          const gapAtlas = Math.abs(sp.atlasMtime - sp.mtime);
+          if (gapAtlas > EXPORT_GAP_MS) {
+            timeAnyIssue = true;
+            addItem(gTime, 'warn', 'Thời gian lưu của .atlas lệch ' + formatDurationDiff(gapAtlas) + ' so với .json — kiểm tra xem có trộn nhầm hai lần export không' + tzCaveat(sp.atlasMtimeSource, sp.mtimeSource) + '.');
+          }
+          for (const p of sp.atlas.pages) {
+            const entry = findImageEntry(imgIdx, p.name);
+            if (entry && entry.mtime > 0) {
+              const gapPng = Math.abs(entry.mtime - sp.mtime);
+              if (gapPng > EXPORT_GAP_MS) {
+                timeAnyIssue = true;
+                addItem(gTime, 'warn', 'Trang texture ' + entry.file.name + ' lệch ' + formatDurationDiff(gapPng) + ' so với .json — có thể gửi nhầm .png từ lần export khác' + tzCaveat(entry.mtimeSource, sp.mtimeSource) + '.');
+              }
+            }
+          }
+        }
+
+        if (!timeAnyIssue) {
+          addItem(gTime, 'ok', 'Các file trong cụm có mốc thời gian xuất đồng bộ (nhớ lưu ý ngày file có thể bị đổi khi nén/gửi lại).');
+        }
+      }
+
+      // ========== NHÓM 4: TÊN FILE & HẬU TỐ PHIÊN BẢN ==========
+      let nameIssues = 0;
+      if (sp.hasSpineFile && sp.type === 'json') {
+        if (sp.spineBaseName.toLowerCase() !== sp.name.toLowerCase()) {
+          nameIssues++;
+          addItem(gNames, 'warn', 'Tên file .spine ("' + sp.spineBaseName + '.spine") KHÁC tên file .json ("' + sp.name + '.json") — có thể ghép lệch phiên bản.');
+        }
+      }
+      if (sp.atlas && (sp.type === 'json' || sp.type === 'skel')) {
+        if (sp.atlasBaseName.toLowerCase() !== sp.name.toLowerCase()) {
+          nameIssues++;
+          addItem(gNames, 'warn', 'Tên file .atlas ("' + sp.atlasBaseName + '.atlas") KHÁC tên file .' + sp.type + ' ("' + sp.name + '.' + sp.type + '").');
+        }
+      }
+      if (sp.hasSpineFile && sp.type === 'json' && sp.spineBaseName.toLowerCase() === sp.name.toLowerCase() && sp.atlas && sp.atlasBaseName.toLowerCase() === sp.name.toLowerCase()) {
+        addItem(gNames, 'ok', 'Bộ ba .spine, .json và .atlas đều đồng nhất tên "' + sp.name + '".');
+      } else if (nameIssues === 0) {
+        addItem(gNames, 'ok', 'Không phát hiện lệch tên hoặc hậu tố phiên bản giữa các file hiện có.');
+      }
+
+      // ========== NHÓM 5: SO CHÉO CHUỖI THÔ TRONG .SPINE (THAM KHẢO) ==========
+      if (sp.type === 'json' && sp.hasSpineFile) {
+        if (!sp.binaryScan) {
+          addItem(gBinary, 'info', 'Đang quét thử chuỗi thô trong ' + sp.spineFile.name + '...');
+        } else if (sp.binaryScan.error) {
+          addItem(gBinary, 'info', 'Không đọc được byte từ file .spine để so chéo.');
+        } else {
+          const scan = sp.binaryScan;
+          if (scan.versions && scan.versions.length > 0 && sp.version && sp.version !== 'N/A') {
+            const jsonVer = String(sp.version);
+            const jsonMajMin = jsonVer.split('.').slice(0, 2).join('.');
+            const exactVer = scan.versions.some((v) => v === jsonVer);
+            const sameMajMin = scan.versions.some((v) => v.split('.').slice(0, 2).join('.') === jsonMajMin);
+            if (exactVer) {
+              addItem(gBinary, 'ok', 'Dò thấy chuỗi phiên bản "' + jsonVer + '" trong .spine khớp với skeleton.spine trong .json (tin cậy trung bình).');
+            } else if (sameMajMin) {
+              addItem(gBinary, 'warn', 'Chuỗi phiên bản dò được trong .spine (' + scan.versions.join(', ') + ') cùng nhánh ' + jsonMajMin + ' nhưng khác bản vá so với .json (' + jsonVer + ') — chỉ tham khảo, hãy kiểm tra trong Spine.');
+            } else {
+              addItem(gBinary, 'warn', 'Chuỗi phiên bản dò được trong .spine (' + scan.versions.join(', ') + ') KHÁC với .json (' + jsonVer + ') — tin cậy thấp/trung bình, nên mở Spine kiểm tra lại.');
+            }
+          } else {
+            addItem(gBinary, 'info', 'Không dò thấy chuỗi phiên bản đọc được trong file .spine (do dữ liệu nén/nhị phân riêng).');
+          }
+
+          const lookupSet = (scan.allStringsLower && scan.allStringsLower.size > 0)
+            ? scan.allStringsLower
+            : new Set((scan.candidates || []).map((c) => c.toLowerCase()));
+          if (sp.animInfos.length > 0 && lookupSet.size > 0) {
+            const matchedAnims = [];
+            const missingAnims = [];
+            for (const ai of sp.animInfos) {
+              if (lookupSet.has(ai.name.toLowerCase())) matchedAnims.push(ai.name);
+              else missingAnims.push(ai.name);
+            }
+            const srcNote = (scan.decompressedInfo && scan.decompressedInfo.length) ? ' (sau khi giải nén ' + scan.decompressedInfo[0] + ')' : '';
+            if (matchedAnims.length === sp.animInfos.length) {
+              addItem(gBinary, 'ok', 'Cả ' + matchedAnims.length + '/' + sp.animInfos.length + ' tên animation trong .json đều tìm thấy trong file .spine' + srcNote + ' — chỉ tham khảo, không kiểm tra được keyframe bên trong.', 'Xem danh sách anim đã thấy', matchedAnims);
+            } else if (matchedAnims.length > 0) {
+              addItem(gBinary, 'warn', 'Chỉ tìm thấy ' + matchedAnims.length + '/' + sp.animInfos.length + ' tên animation của .json trong file .spine' + srcNote + ' — có thể lệch anim hoặc khác cấu trúc nén, nên mở Spine kiểm tra lại.', 'Xem anim khớp / chưa thấy', [
+                'Dò thấy: ' + matchedAnims.join(', '),
+                'Chưa thấy trong .spine: ' + missingAnims.join(', ')
+              ]);
+            } else {
+              addItem(gBinary, 'info', 'Đã quét ' + lookupSet.size + ' chuỗi từ .spine' + srcNote + ' nhưng không khớp tên anim nào (có thể định dạng phiên bản Spine này mã hóa tên khác).');
+            }
+          } else {
+            addItem(gBinary, 'info', 'Không đủ chuỗi văn bản rõ trong .spine để so chéo tên animation.');
+          }
+        }
+      } else {
+        addItem(gBinary, 'info', 'Cần có cả file .spine và .json cùng cụm mới thực hiện so chéo chuỗi thô.');
+      }
+
+      // Tổng hợp số lượng
+      let errCount = 0;
+      let warnCount = 0;
+      let okCount = 0;
+      let infoCount = 0;
+      for (const g of groups) {
+        for (const it of g.items) {
+          if (it.level === 'err') errCount++;
+          else if (it.level === 'warn') warnCount++;
+          else if (it.level === 'ok') okCount++;
+          else infoCount++;
+        }
+      }
+      return { groups, timeRows, errCount, warnCount, okCount, infoCount };
+    }
+
+    function buildCheckCardElement(sp) {
+      const res = sp.mismatchResult || evaluateMismatch(sp);
+      const card = el('div', 'check-card ' + (res.errCount ? 'has-err' : (res.warnCount ? 'has-warn' : 'all-ok')));
+      card.id = 'activeCheckCard';
+
+      const header = el('div', 'check-header');
+      const titleWrap = el('div', 'check-title');
+      titleWrap.appendChild(el('span', '', 'Kiểm tra lệch (.spine ↔ images/ ↔ .json ↔ .atlas ↔ .png)'));
+      if (res.errCount > 0) titleWrap.appendChild(el('span', 'badge err', res.errCount + ' lỗi lệch'));
+      else if (res.warnCount > 0) titleWrap.appendChild(el('span', 'badge warn', res.warnCount + ' cảnh báo'));
+      else titleWrap.appendChild(el('span', 'badge ok', 'Khớp'));
+      header.appendChild(titleWrap);
+
+      const copyBtn = el('button', 'btn secondary small', 'Copy báo cáo kiểm tra');
+      copyBtn.type = 'button';
+      let fallbackArea = null;
+      copyBtn.addEventListener('click', () => {
+        const text = buildTextReport(sp, res);
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => {
+            copyBtn.textContent = 'Đã copy báo cáo';
+            setTimeout(() => { copyBtn.textContent = 'Copy báo cáo kiểm tra'; }, 2000);
+          }).catch(() => showReportFallback(text));
+        } else {
+          showReportFallback(text);
+        }
+      });
+      function showReportFallback(text) {
+        if (!fallbackArea) {
+          fallbackArea = el('textarea', 'report-textarea');
+          fallbackArea.readOnly = true;
+          card.appendChild(fallbackArea);
+        }
+        fallbackArea.value = text;
+        fallbackArea.select();
+      }
+      header.appendChild(copyBtn);
+      card.appendChild(header);
+
+      const pills = el('div', 'check-summary-pills');
+      pills.appendChild(el('span', 'badge mini ' + (res.errCount ? 'err' : 'ok'), 'Lỗi: ' + res.errCount));
+      pills.appendChild(el('span', 'badge mini ' + (res.warnCount ? 'warn' : 'ok'), 'Cảnh báo: ' + res.warnCount));
+      pills.appendChild(el('span', 'badge mini ok', 'Khớp: ' + res.okCount));
+      if (res.infoCount) pills.appendChild(el('span', 'badge mini info', 'Tham khảo: ' + res.infoCount));
+      card.appendChild(pills);
+
+      const levelLabelMap = { err: 'LỖI', warn: 'CẢNH BÁO', ok: 'KHỚP', info: 'THAM KHẢO' };
+
+      for (const g of res.groups) {
+        const gEl = el('div', 'check-group');
+        gEl.appendChild(el('div', 'check-group-title', g.title));
+        for (const it of g.items) {
+          const itemEl = el('div', 'check-item ' + it.level);
+          const head = el('div', 'check-item-head');
+          head.appendChild(el('span', 'badge mini ' + it.level, levelLabelMap[it.level] || it.level));
+          head.appendChild(el('span', 'check-item-msg', it.msg));
+          itemEl.appendChild(head);
+
+          if (it.detailsList && it.detailsList.length) {
+            const det = el('details');
+            det.appendChild(el('summary', '', (it.detailsLabel || 'Xem chi tiết') + ' (' + it.detailsList.length + ')'));
+            const chips = el('div', 'chips');
+            for (const d of it.detailsList) {
+              const cls = it.level === 'err' ? 'err' : (it.level === 'warn' ? 'warn' : 'muted');
+              chips.appendChild(el('span', 'chip ' + cls, d));
+            }
+            det.appendChild(chips);
+            itemEl.appendChild(det);
+          }
+          gEl.appendChild(itemEl);
+        }
+        card.appendChild(gEl);
+      }
+
+      if (res.timeRows && res.timeRows.length) {
+        const detTs = el('details');
+        detTs.appendChild(el('summary', '', 'Xem bảng thời gian lưu file (Timestamp)'));
+        const tbl = el('table', 'ts-table');
+        const thead = el('thead');
+        const trH = el('tr');
+        ['Loại', 'Tên file', 'Dung lượng', 'Thời gian lưu'].forEach((h) => trH.appendChild(el('th', '', h)));
+        thead.appendChild(trH);
+        tbl.appendChild(thead);
+
+        const tbody = el('tbody');
+        for (const r of res.timeRows) {
+          const tr = el('tr');
+          tr.appendChild(el('td', '', r.label));
+          tr.appendChild(el('td', '', r.name));
+          tr.appendChild(el('td', '', formatSize(r.size)));
+          tr.appendChild(el('td', '', formatTimestamp(r.mtime, r.src)));
+          tbody.appendChild(tr);
+        }
+        tbl.appendChild(tbody);
+        detTs.appendChild(tbl);
+        card.appendChild(detTs);
+      }
+
+      card.appendChild(el(
+        'div',
+        'check-caveat',
+        'Giới hạn: Nếu chỉ chỉnh keyframe, timing, curve hoặc thêm/xóa anim bên trong .spine mà giữ nguyên toàn bộ ảnh trong images/ và không có chênh lệch timestamp, trình duyệt không thể phát hiện chắc chắn chỉ từ file nhị phân .spine. Khi nghi ngờ, hãy mở .spine bằng Spine Trial hoặc dùng Spine CLI export lại để đối chiếu 100%.'
+      ));
+
+      return card;
+    }
+
+    function buildTextReport(sp, res) {
+      const lines = [];
+      lines.push('=== BÁO CÁO KIỂM TRA SPINE: ' + sp.name + ' ===');
+      lines.push('Loại dữ liệu: ' + (sp.hasSpineFile && sp.type === 'json' ? '.spine + .json' : sp.type) + (sp.atlas ? ' + .atlas' : ''));
+      if (sp.version) lines.push('Phiên bản Spine: ' + sp.version);
+      if (sp.type === 'json') {
+        lines.push('Thống kê: ' + sp.animInfos.length + ' anim | ' + sp.bonesCount + ' bones | ' + sp.slotsCount + ' slots | ' + sp.skinsCount + ' skins | ' + sp.eventsCount + ' events');
+        if (sp.animInfos.length) {
+          lines.push('Danh sách anim: ' + sp.animInfos.map((a) => a.name + ' (' + a.duration.toFixed(2) + 's)').join(', '));
+        }
+      }
+      lines.push('Tổng hợp check lệch: ' + res.errCount + ' lỗi, ' + res.warnCount + ' cảnh báo, ' + res.okCount + ' khớp');
+      lines.push('');
+      for (const g of res.groups) {
+        lines.push('[' + g.title + ']');
+        for (const it of g.items) {
+          lines.push('  - [' + it.level.toUpperCase() + '] ' + it.msg);
+          if (it.detailsList && it.detailsList.length) {
+            lines.push('      Chi tiết: ' + it.detailsList.slice(0, 40).join(', ') + (it.detailsList.length > 40 ? ' ...' : ''));
+          }
+        }
+      }
+      return lines.join('\n');
+    }
+
+    function refreshActiveCheckCard(sp) {
+      const oldCard = document.getElementById('activeCheckCard');
+      if (!oldCard || !oldCard.parentNode) return;
+      oldCard.parentNode.replaceChild(buildCheckCardElement(sp), oldCard);
+    }
+
+    function updateLeftListBadges(sp) {
+      const row = document.getElementById('checkRow_' + sp.id);
+      if (!row) return;
+      row.innerHTML = '';
+      fillSpineCheckBadges(row, sp);
+    }
+
+    function fillSpineCheckBadges(row, sp) {
+      const res = sp.mismatchResult;
+      if (!res) return;
+      if (res.errCount > 0) row.appendChild(el('span', 'badge mini err', res.errCount + ' lỗi lệch'));
+      if (res.warnCount > 0) row.appendChild(el('span', 'badge mini warn', res.warnCount + ' cảnh báo'));
+      if (res.errCount === 0 && res.warnCount === 0) row.appendChild(el('span', 'badge mini ok', 'Khớp'));
     }
 
     function renderWorkspace() {
-      clearPlayer();
+      clearActive();
       appRoot.innerHTML = '';
 
       const ws = el('div', 'workspace');
 
-      // Cột trái: Danh sách Spine
       const leftPanel = el('div', 'panel');
       const leftTitle = el('div', 'panel-title');
       leftTitle.appendChild(el('span', '', 'Danh sách Spine'));
@@ -919,6 +2221,9 @@
         } else if (sp.type === 'skel') {
           badgeText = '.skel';
           badgeCls = 'badge warn';
+        } else if (sp.type === 'atlas-only') {
+          badgeText = '.atlas';
+          badgeCls = 'badge warn';
         } else {
           badgeText = 'images';
           badgeCls = 'badge';
@@ -928,15 +2233,23 @@
 
         let subText = '';
         if (sp.type === 'json') {
-          subText = sp.animInfos.length + ' animation · Spine ' + sp.version + ' · ' + sp.images.length + ' ảnh';
+          const atlasLabel = sp.atlas ? (sp.atlas.pages.length + ' trang atlas') : 'chưa có atlas';
+          subText = sp.animInfos.length + ' anim · Spine ' + sp.version + ' · ' + atlasLabel;
         } else if (sp.type === 'spine') {
-          subText = sp.sequences.length + ' chuỗi ảnh · ' + sp.images.length + ' ảnh';
+          subText = 'Chưa có .json · ' + sp.images.length + ' ảnh';
         } else if (sp.type === 'skel') {
-          subText = 'Spine ' + sp.version + ' · ' + sp.sequences.length + ' chuỗi ảnh';
+          subText = 'Spine ' + sp.version + ' · ' + sp.images.length + ' ảnh';
+        } else if (sp.type === 'atlas-only') {
+          subText = sp.atlas.pages.length + ' trang · ' + Object.keys(sp.atlas.regions).length + ' region';
         } else {
           subText = sp.sequences.length + ' chuỗi ảnh · ' + sp.images.length + ' ảnh';
         }
         btn.appendChild(el('div', 'spine-sub', subText));
+
+        const checkRow = el('div', 'spine-check-row');
+        checkRow.id = 'checkRow_' + sp.id;
+        fillSpineCheckBadges(checkRow, sp);
+        btn.appendChild(checkRow);
 
         btn.addEventListener('click', () => {
           selectedSpineId = sp.id;
@@ -946,7 +2259,6 @@
       }
       leftPanel.appendChild(listEl);
 
-      // Cột phải: Chi tiết Spine đang chọn
       const rightPanel = el('div', 'panel');
       const sp = currentSpines.find((s) => s.id === selectedSpineId) || currentSpines[0];
       if (sp) renderSpineDetail(rightPanel, sp);
@@ -961,56 +2273,85 @@
       const leftHead = el('div');
       leftHead.appendChild(el('h2', 'detail-name', sp.name));
       const metaParts = [sp.path, formatSize(sp.size)];
+      if (sp.hasSpineFile && sp.type === 'json') metaParts.push('Có kèm ' + sp.spinePath.split('/').pop());
       if (sp.version) metaParts.push('Spine ' + sp.version);
       if (sp.atlasPath) metaParts.push('Atlas: ' + sp.atlasPath.split('/').pop());
       leftHead.appendChild(el('div', 'detail-meta', metaParts.join(' · ')));
       head.appendChild(leftHead);
 
-      if (sp.type === 'json') {
-        head.appendChild(el('span', 'badge ok', sp.animInfos.length + ' animation'));
-      } else if (sp.type === 'spine') {
-        head.appendChild(el('span', 'badge warn', 'File .spine gốc'));
-      } else if (sp.type === 'skel') {
-        head.appendChild(el('span', 'badge warn', 'File .skel nhị phân'));
-      }
+      const hBadges = el('div', 'head-badges');
+      if (sp.type === 'json') hBadges.appendChild(el('span', 'badge ok', sp.animInfos.length + ' animation'));
+      else if (sp.type === 'spine') hBadges.appendChild(el('span', 'badge warn', 'Chỉ có .spine'));
+      else if (sp.type === 'skel') hBadges.appendChild(el('span', 'badge warn', 'File .skel nhị phân'));
+      else if (sp.type === 'atlas-only') hBadges.appendChild(el('span', 'badge warn', 'Chỉ có .atlas'));
+      head.appendChild(hBadges);
       container.appendChild(head);
 
+      // Ghi chú từ file .txt đi kèm
+      for (const note of sp.notes) {
+        const box = el('div', 'notice-box info');
+        box.appendChild(el('strong', '', 'Ghi chú (' + note.name + '):'));
+        box.appendChild(el('div', 'note-text', note.text));
+        container.appendChild(box);
+      }
+
       if (sp.type === 'json') {
-        const hasAtlas = !!sp.atlas;
-        if (!hasAtlas && sp.images.length > 0) {
-          container.appendChild(el(
-            'div',
-            'notice-box info',
-            'Chưa tìm thấy file .atlas đi kèm — đang ghép ảnh trực tiếp từ thư mục images/ theo tên attachment. Nếu muốn vị trí cắt ảnh chuẩn nhất, hãy kèm file .atlas.'
-          ));
-        } else if (!hasAtlas && sp.images.length === 0) {
+        const stats = el('div', 'stats-row');
+        const addStat = (label, val) => {
+          const b = el('div', 'stat-box');
+          b.appendChild(el('div', 'stat-label', label));
+          b.appendChild(el('div', 'stat-val', val));
+          stats.appendChild(b);
+        };
+        addStat('Phiên bản', sp.version || 'N/A');
+        addStat('Kích thước', (sp.skelWidth && sp.skelHeight) ? (sp.skelWidth + '×' + sp.skelHeight) : '?');
+        addStat('Animations', String(sp.animInfos.length));
+        addStat('Bones / Slots', sp.bonesCount + ' / ' + sp.slotsCount);
+        addStat('Skins / Events', sp.skinsCount + ' / ' + sp.eventsCount);
+        if (sp.atlas) {
+          const idx = buildImageLookup(sp.images);
+          const foundCount = sp.atlas.pages.filter((p) => !!findImageEntry(idx, p.name)).length;
+          addStat('Trang Atlas', foundCount + '/' + sp.atlas.pages.length);
+        }
+        container.appendChild(stats);
+      }
+
+      // Khung kiểm tra lệch nổi bật ngay dưới stats
+      container.appendChild(buildCheckCardElement(sp));
+
+      if (sp.type === 'json') {
+        if (sp.meshCount > 0 || sp.clippingCount > 0) {
           container.appendChild(el(
             'div',
             'notice-box',
-            'Chưa có file ảnh (.png) hoặc .atlas đi kèm. Vẫn hiển thị đầy đủ danh sách tên animation trong file .json.'
+            'Lưu ý hiển thị: File có ' + sp.meshCount + ' attachment dạng mesh và ' + sp.clippingCount +
+            ' clipping. Trình phát nhẹ này vẽ ảnh phẳng theo khung chữ nhật (không biến dạng lưới/cắt mặt nạ), nhưng danh sách tên animation, thời lượng và báo cáo kiểm tra lệch ở trên đều đọc trực tiếp từ dữ liệu gốc.'
           ));
         }
         renderJsonPlayer(container, sp);
-      } else if (sp.type === 'spine') {
-        container.appendChild(el(
-          'div',
-          'notice-box',
-          'File .spine là định dạng nhị phân độc quyền nên trình duyệt không đọc được tên các animation gốc và không thể phát animation ghép bên trong .spine. Để hiện đủ tên anim và phát từng anim tại đây, hãy xuất kèm .json + .atlas (cùng thư mục images/) từ phần mềm Spine. Phía dưới là các chuỗi ảnh nằm riêng trong thư mục của Spine này để bạn xem nhanh từng frame.'
-        ));
-        renderSequenceBrowser(container, sp);
-      } else if (sp.type === 'skel') {
-        container.appendChild(el(
-          'div',
-          'notice-box',
-          'File .skel là định dạng nhị phân — để liệt kê tên anim và phát trực tiếp tại đây, hãy xuất dạng .json + .atlas từ phần mềm Spine. Phía dưới là các chuỗi ảnh nằm riêng trong thư mục của file này.'
-        ));
-        renderSequenceBrowser(container, sp);
-      } else {
+      } else if (sp.type === 'spine' || sp.type === 'skel') {
+        if (sp.file) {
+          renderBinaryScanner(container, sp);
+        }
+        if (sp.sequences.length) {
+          const detSeq = el('details');
+          detSeq.open = true;
+          detSeq.appendChild(el('summary', '', 'Xem nhanh chuỗi ảnh rời trong images/ (' + sp.sequences.length + ' chuỗi — KHÔNG phải danh sách anim)'));
+          const inner = el('div');
+          inner.style.marginTop = '10px';
+          detSeq.appendChild(inner);
+          container.appendChild(detSeq);
+          renderSequenceBrowser(inner, sp);
+        }
+      } else if (sp.type === 'images') {
         renderSequenceBrowser(container, sp);
       }
 
-      // Phần phụ: Cảnh báo file rác / tên file & xem trước ảnh thuộc riêng Spine này
-      const relatedJunk = currentJunk.filter((j) => sp.dir === '' || j.path.startsWith(sp.dir));
+      const relatedJunk = currentJunk.filter((j) =>
+        sp.dir === '' ||
+        j.path.toLowerCase().startsWith(sp.dir.toLowerCase()) ||
+        (sp.extraDirs || []).some((ed) => j.path.toLowerCase().startsWith(ed.toLowerCase()))
+      );
       if (relatedJunk.length || sp.badNames.length) {
         const det = el('details');
         det.open = false;
@@ -1035,7 +2376,7 @@
           const nameDiv = el('div', 'thumb-name', item.file.name);
           const metaDiv = el('div', 'thumb-meta', formatSize(item.file.size));
           img.onload = () => {
-            metaDiv.textContent = img.naturalWidth + 'x' + img.naturalHeight;
+            metaDiv.textContent = img.naturalWidth + '×' + img.naturalHeight;
           };
           card.appendChild(img);
           card.appendChild(nameDiv);
@@ -1047,10 +2388,318 @@
       }
     }
 
-    // ---------- TRÌNH PHÁT CHUỖI ẢNH (cho Spine chỉ có .spine / ảnh) ----------
+    // ---------- QUÉT THỬ CHUỖI TÊN TRONG FILE .SPINE / .SKEL ----------
+    function renderBinaryScanner(container, sp) {
+      const box = el('div', 'scan-box');
+      const head = el('div', 'scan-head');
+      head.appendChild(el('span', 'scan-title', 'Quét thử chuỗi tên trong ' + sp.file.name));
+      const statusBadge = el('span', 'badge', 'Đang quét...');
+      head.appendChild(statusBadge);
+      box.appendChild(head);
+
+      const body = el('div');
+      body.appendChild(el('div', 'scan-meta', 'Đang kiểm tra header, giải nén (zlib/gzip/deflate) và dò chuỗi ASCII/Kryo...'));
+      box.appendChild(body);
+      container.appendChild(box);
+
+      let cancelled = false;
+      activeCleanups.push(() => { cancelled = true; });
+
+      const runPromise = sp.binaryScan ? Promise.resolve(sp.binaryScan) : scanBinaryFile(sp.file, sp.sourceImages);
+      runPromise.then((res) => {
+        if (cancelled) return;
+        sp.binaryScan = res;
+        body.innerHTML = '';
+
+        const totalFound = (res.candidates || []).length;
+        statusBadge.textContent = totalFound > 0 ? ('Tìm thấy ' + totalFound + ' chuỗi') : 'Không dò được chuỗi rõ';
+        statusBadge.className = 'badge ' + (totalFound > 0 ? 'ok' : 'warn');
+
+        const metaLines = [
+          'Header (24 byte): ' + res.headerHex,
+          'Giải nén: ' + (res.decompressedInfo.length ? res.decompressedInfo.join(', ') : 'Không phát hiện zlib/gzip/deflate')
+        ];
+        if (res.versions.length) metaLines.push('Chuỗi phiên bản dò được: ' + res.versions.join(', '));
+        body.appendChild(el('div', 'scan-meta', metaLines.join(' | ')));
+
+        if (res.candidates.length) {
+          body.appendChild(el('div', 'chip-group-label', 'Chuỗi ứng viên (có thể gồm tên anim, bone, slot, skin, event — không trùng tên file ảnh):'));
+          const chips = el('div', 'chips');
+          for (const s of res.candidates) chips.appendChild(el('span', 'chip', s));
+          body.appendChild(chips);
+        } else {
+          body.appendChild(el('div', 'empty-msg', 'Chưa đọc được tên dạng văn bản từ file này (có thể dữ liệu bị nén/mã hóa theo cấu trúc riêng của phiên bản Spine).'));
+        }
+
+        if (res.imageRefs.length) {
+          const detImg = el('details');
+          detImg.appendChild(el('summary', '', 'Chuỗi trùng tên file ảnh trong images/ (' + res.imageRefs.length + ')'));
+          const chipsImg = el('div', 'chips');
+          chipsImg.style.marginTop = '8px';
+          for (const s of res.imageRefs) chipsImg.appendChild(el('span', 'chip img-ref', s));
+          detImg.appendChild(chipsImg);
+          body.appendChild(detImg);
+        }
+      }).catch((err) => {
+        if (cancelled) return;
+        statusBadge.textContent = 'Lỗi quét';
+        statusBadge.className = 'badge err';
+        body.innerHTML = '';
+        body.appendChild(el('div', 'empty-msg', 'Không quét được file: ' + (err && err.message ? err.message : 'Lỗi không rõ')));
+      });
+    }
+
+    function bytesToHex(bytes, maxLen) {
+      const n = Math.min(bytes.length, maxLen || 24);
+      const out = [];
+      for (let i = 0; i < n; i++) out.push(bytes[i].toString(16).padStart(2, '0').toUpperCase());
+      return out.join(' ');
+    }
+
+    async function tryDecompress(bytes, format) {
+      if (typeof DecompressionStream === 'undefined') return null;
+      let ds;
+      try {
+        ds = new DecompressionStream(format);
+      } catch (_) {
+        return null;
+      }
+      const writer = ds.writable.getWriter();
+      const reader = ds.readable.getReader();
+      const writeDone = (async () => {
+        try {
+          await writer.write(bytes);
+          await writer.close();
+        } catch (_) {}
+      })();
+
+      const chunks = [];
+      let total = 0;
+      const MAX_BYTES = 16 * 1024 * 1024;
+      try {
+        while (true) {
+          const res = await reader.read();
+          if (res.done) break;
+          if (res.value && res.value.length) {
+            chunks.push(res.value);
+            total += res.value.length;
+            if (total >= MAX_BYTES) {
+              reader.cancel().catch(() => {});
+              writer.abort().catch(() => {});
+              break;
+            }
+          }
+        }
+      } catch (_) {
+        writer.abort().catch(() => {});
+      }
+      await writeDone;
+      if (total < 32) return null;
+      const out = new Uint8Array(total);
+      let off = 0;
+      for (const c of chunks) {
+        out.set(c, off);
+        off += c.length;
+      }
+      return out;
+    }
+
+    function isPrintableAscii(b) { return b >= 0x20 && b <= 0x7E; }
+    function isCleanNameChar(b) {
+      return (b >= 65 && b <= 90) || (b >= 97 && b <= 122) || (b >= 48 && b <= 57) ||
+        b === 95 || b === 45 || b === 32 || b === 47 || b === 46;
+    }
+    function isStrongEndChar(b) {
+      return (b >= 65 && b <= 90) || (b >= 97 && b <= 122) || (b >= 48 && b <= 57) ||
+        b === 95 || b === 45;
+    }
+    function countLetters(s) {
+      let c = 0;
+      for (let i = 0; i < s.length; i++) {
+        const ch = s.charCodeAt(i);
+        if ((ch >= 65 && ch <= 90) || (ch >= 97 && ch <= 122)) c++;
+      }
+      return c;
+    }
+    function looksLikeName(s) {
+      if (s.length < 2 || s.length > 48) return false;
+      if (s.indexOf('  ') !== -1) return false;
+      if (countLetters(s) < 2) return false;
+      return /^[A-Za-z][A-Za-z0-9_\- ]*[A-Za-z0-9_\-]$/.test(s);
+    }
+
+    function extractStrings(bytes) {
+      const asciiSet = new Set();
+      const kryoSet = new Set();
+      const kryoRawLower = new Set();
+      const versionSet = new Set();
+      const kryoVerSet = new Set();
+      const verRe = /\b(\d+\.\d+\.\d+(?:\.\d+)?(?:-beta)?)\b/g;
+
+      // 1. ASCII chuẩn (bỏ qua nếu byte ngay sau có bit cao 0x80 vì đó là chuỗi Kryo chưa kết thúc)
+      let cur = '';
+      for (let i = 0; i < bytes.length; i++) {
+        const b = bytes[i];
+        if (isPrintableAscii(b)) {
+          if (cur.length < 120) cur += String.fromCharCode(b);
+        } else {
+          if (cur.length >= 2) {
+            const endedByHighBit = (b & 0x80) !== 0;
+            if (!endedByHighBit) {
+              let m;
+              verRe.lastIndex = 0;
+              while ((m = verRe.exec(cur)) !== null) versionSet.add(m[1]);
+            }
+            const trimmed = cur.trim();
+            if (looksLikeName(trimmed)) asciiSet.add(trimmed);
+          }
+          cur = '';
+        }
+      }
+      if (cur.length >= 2) {
+        let m;
+        verRe.lastIndex = 0;
+        while ((m = verRe.exec(cur)) !== null) versionSet.add(m[1]);
+        const trimmed = cur.trim();
+        if (looksLikeName(trimmed)) asciiSet.add(trimmed);
+      }
+
+      // 2. Chuỗi Kryo (byte cuối bật bit cao 0x80) — đọc chính xác cả version như "3.7.94" và tên anim/bone/slot
+      let kbuf = '';
+      let kFull = '';
+      for (let i = 0; i < bytes.length; i++) {
+        const b = bytes[i];
+        if (b >= 0xA0 && b <= 0xFE) {
+          const real = b & 0x7F;
+          const realCh = String.fromCharCode(real);
+          if (kFull.length >= 1 && real >= 0x20 && real <= 0x7E) {
+            const fullStr = kFull + realCh;
+            let mv;
+            verRe.lastIndex = 0;
+            while ((mv = verRe.exec(fullStr)) !== null) {
+              kryoVerSet.add(mv[1]);
+              versionSet.add(mv[1]);
+            }
+            const trimmedFull = fullStr.trim();
+            if (trimmedFull.length >= 1 && trimmedFull.length <= 100) {
+              kryoRawLower.add(trimmedFull.toLowerCase());
+            }
+          }
+          if (kbuf.length >= 1 && isStrongEndChar(real)) {
+            const candidate = (kbuf + realCh).trim();
+            if (looksLikeName(candidate)) kryoSet.add(candidate);
+          }
+          kbuf = '';
+          kFull = '';
+        } else if (isPrintableAscii(b)) {
+          if (kFull.length < 100) kFull += String.fromCharCode(b);
+          else kFull = '';
+          if (isCleanNameChar(b)) {
+            if (kbuf.length < 64) kbuf += String.fromCharCode(b);
+            else kbuf = '';
+          } else {
+            kbuf = '';
+          }
+        } else {
+          kbuf = '';
+          kFull = '';
+        }
+      }
+
+      // Loại bỏ bản version bị cắt cụt nếu đã có bản đầy đủ từ Kryo (vd: bỏ 3.7.9 khi đã có 3.7.94)
+      const finalVersions = Array.from(versionSet).filter((v) => {
+        if (kryoVerSet.has(v)) return true;
+        for (const kv of kryoVerSet) {
+          if (kv.length > v.length && kv.startsWith(v)) return false;
+        }
+        return true;
+      });
+
+      return { asciiSet, kryoSet, kryoRawLower, versionSet: new Set(finalVersions) };
+    }
+
+    async function scanBinaryFile(file, images) {
+      const buf = await file.arrayBuffer();
+      const rawBytes = new Uint8Array(buf);
+      const headerHex = bytesToHex(rawBytes, 24);
+      const sources = [{ label: 'raw', bytes: rawBytes }];
+      const decompressedInfo = [];
+
+      // Spine .spine thường là raw deflate (deflate-raw) ở offset 0 — thử cả deflate/gzip/deflate-raw
+      for (const fmt of ['deflate-raw', 'deflate', 'gzip']) {
+        const out = await tryDecompress(rawBytes, fmt);
+        if (out && out.length > 32) {
+          sources.push({ label: fmt + '@0', bytes: out });
+          decompressedInfo.push(fmt + '@0 (' + formatSize(out.length) + ')');
+          break;
+        }
+      }
+
+      if (decompressedInfo.length === 0) {
+        const limit = Math.min(rawBytes.length - 6, 4096);
+        let tries = 0;
+        for (let i = 1; i < limit && tries < 8; i++) {
+          const b0 = rawBytes[i];
+          const b1 = rawBytes[i + 1];
+          const b2 = rawBytes[i + 2];
+          let fmt = null;
+          if (b0 === 0x1F && b1 === 0x8B && b2 === 0x08) fmt = 'gzip';
+          else if (b0 === 0x78 && (b1 === 0x01 || b1 === 0x5E || b1 === 0x9C || b1 === 0xDA) && (((b0 * 256) + b1) % 31 === 0)) fmt = 'deflate';
+          if (fmt) {
+            tries++;
+            const out = await tryDecompress(rawBytes.subarray(i), fmt);
+            if (out && out.length > 64) {
+              sources.push({ label: fmt + '@' + i, bytes: out });
+              decompressedInfo.push(fmt + '@' + i + ' (' + formatSize(out.length) + ')');
+            }
+          }
+        }
+      }
+
+      const imageBases = new Set();
+      for (const img of (images || [])) {
+        imageBases.add(getBaseName(img.file.name).toLowerCase());
+        imageBases.add(img.file.name.toLowerCase());
+      }
+
+      const versionSet = new Set();
+      const candSet = new Set();
+      const imgRefSet = new Set();
+      const allStringsLower = new Set();
+      // Khi đã giải nén được .spine, ưu tiên quét dữ liệu đã giải nén để tránh rác byte nén
+      const scanSources = sources.length > 1 ? sources.slice(1) : sources;
+
+      for (const src of scanSources) {
+        const ex = extractStrings(src.bytes);
+        ex.versionSet.forEach((v) => versionSet.add(v));
+        ex.kryoRawLower.forEach((s) => allStringsLower.add(s));
+        for (const s of ex.kryoSet) {
+          allStringsLower.add(s.toLowerCase());
+          if (imageBases.has(s.toLowerCase())) imgRefSet.add(s);
+          else candSet.add(s);
+        }
+        for (const s of ex.asciiSet) {
+          allStringsLower.add(s.toLowerCase());
+          if (imageBases.has(s.toLowerCase())) imgRefSet.add(s);
+          else candSet.add(s);
+        }
+      }
+
+      return {
+        headerHex,
+        decompressedInfo,
+        versions: Array.from(versionSet),
+        candidates: Array.from(candSet).slice(0, 250),
+        allStringsLower,
+        totalUniqueStrings: allStringsLower.size,
+        imageRefs: Array.from(imgRefSet).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+      };
+    }
+
+    // ---------- TRÌNH PHÁT CHUỖI ẢNH ----------
     function renderSequenceBrowser(container, sp) {
       if (!sp.sequences.length) {
-        container.appendChild(el('div', 'empty-msg', 'Không tìm thấy chuỗi ảnh frame nào trong thư mục của Spine này.'));
+        container.appendChild(el('div', 'empty-msg', 'Không tìm thấy chuỗi ảnh frame nào trong thư mục này.'));
         return;
       }
 
@@ -1109,9 +2758,8 @@
       timeRow.appendChild(framePosEl);
       leftCol.appendChild(timeRow);
 
-      // Cột danh sách chuỗi ảnh
       const animSide = el('div', 'anim-side');
-      animSide.appendChild(el('div', 'anim-side-title', 'Chuỗi ảnh trong thư mục (' + sp.sequences.length + ')'));
+      animSide.appendChild(el('div', 'anim-side-title', 'Chuỗi ảnh (không phải anim)'));
       const animList = el('div', 'anim-btn-list');
       animSide.appendChild(animList);
 
@@ -1121,10 +2769,7 @@
       let timer = null;
 
       function stopTimer() {
-        if (timer) {
-          clearInterval(timer);
-          timer = null;
-        }
+        if (timer) { clearInterval(timer); timer = null; }
       }
 
       function renderFrame() {
@@ -1145,11 +2790,9 @@
         if (!seq || seq.frames.length <= 1) return;
         const fps = parseInt(fpsSel.value, 10) || 24;
         timer = setInterval(() => {
-          if (frameIdx < seq.frames.length - 1) {
-            frameIdx++;
-          } else if (loopChk.checked) {
-            frameIdx = 0;
-          } else {
+          if (frameIdx < seq.frames.length - 1) frameIdx++;
+          else if (loopChk.checked) frameIdx = 0;
+          else {
             playing = false;
             stopTimer();
             playBtn.textContent = 'Phát';
@@ -1164,8 +2807,7 @@
         frameIdx = 0;
         playing = true;
         playBtn.textContent = 'Tạm dừng';
-        const seq = sp.sequences[i];
-        seq.frames.forEach((f) => { const pre = new Image(); pre.src = f.url; });
+        sp.sequences[i].frames.forEach((f) => { const pre = new Image(); pre.src = f.url; });
         Array.from(animList.children).forEach((b, bi) => {
           b.className = 'anim-btn' + (bi === i ? ' active' : '');
         });
@@ -1217,7 +2859,7 @@
       container.appendChild(layout);
 
       selectSeq(0);
-      stopActivePlayer = stopTimer;
+      activeCleanups.push(stopTimer);
     }
 
     // ---------- TRÌNH PHÁT SPINE JSON (KHÔNG VẼ XƯƠNG) ----------
@@ -1277,7 +2919,6 @@
       timeRow.appendChild(timeTextEl);
       leftCol.appendChild(timeRow);
 
-      // Cột danh sách tên animation trong Spine
       const animSide = el('div', 'anim-side');
       animSide.appendChild(el('div', 'anim-side-title', 'Animation trong Spine (' + sp.animInfos.length + ')'));
       const animList = el('div', 'anim-btn-list');
@@ -1296,8 +2937,8 @@
       let activeIdx = 0;
       let ready = false;
       let autoView = null;
-      let loadedPages = new Map();
-      let loadedLoose = new Map();
+      const loadedPages = new Map();
+      const loadedLoose = new Map();
 
       const ctx = canvas.getContext('2d');
 
@@ -1324,8 +2965,8 @@
             }
           }
         }
-        // Luôn nạp sẵn map ảnh rời để làm fallback khi thiếu atlas
-        for (const item of sp.images) {
+        const loosePool = sp.sourceImages.length ? sp.sourceImages : sp.images;
+        for (const item of loosePool) {
           const imgEl = await ensureLoadedImage(item);
           if (destroyed) return;
           if (imgEl) {
@@ -1334,7 +2975,7 @@
           }
         }
         ready = true;
-        autoView = computeAutoView(sp, loadedPages, loadedLoose, sp.animInfos[activeIdx]);
+        autoView = computeAutoView(sp, sp.animInfos[activeIdx]);
         drawCurrentFrame();
       }
 
@@ -1385,9 +3026,8 @@
           const speed = parseFloat(speedSel.value) || 1;
           curTime += dt * speed;
           if (curTime >= animInfo.duration) {
-            if (loopChk.checked) {
-              curTime = curTime % animInfo.duration;
-            } else {
+            if (loopChk.checked) curTime = curTime % animInfo.duration;
+            else {
               curTime = animInfo.duration;
               playing = false;
               playBtn.textContent = 'Phát';
@@ -1407,9 +3047,7 @@
         Array.from(animList.children).forEach((b, bi) => {
           b.className = 'anim-btn' + (bi === idx ? ' active' : '');
         });
-        if (ready) {
-          autoView = computeAutoView(sp, loadedPages, loadedLoose, sp.animInfos[activeIdx]);
-        }
+        if (ready) autoView = computeAutoView(sp, sp.animInfos[activeIdx]);
         drawCurrentFrame();
       }
 
@@ -1442,10 +3080,10 @@
       prepareTextures();
       rafId = requestAnimationFrame(tick);
 
-      stopActivePlayer = () => {
+      activeCleanups.push(() => {
         destroyed = true;
         if (rafId !== null) cancelAnimationFrame(rafId);
-      };
+      });
     }
 
     function createBgDots(stage) {
@@ -1471,7 +3109,6 @@
       return wrap;
     }
 
-    // ---------- TIỆN ÍCH SEQUENCE ----------
     function detectSequences(images) {
       const groups = {};
       for (const item of images) {
@@ -1511,11 +3148,11 @@
         });
     }
 
-    // ---------- TIỆN ÍCH ATLAS & SPINE JSON ----------
     function parseAtlas(text) {
       const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/);
       const pages = [];
       const regions = {};
+      const regionList = [];
       let currentPage = null;
       let currentRegion = null;
 
@@ -1528,7 +3165,7 @@
         }
         const colonIdx = line.indexOf(':');
         if (!currentPage) {
-          currentPage = { name: line, width: 0, height: 0 };
+          currentPage = { name: line, width: 0, height: 0, scale: 1 };
           pages.push(currentPage);
           continue;
         }
@@ -1542,6 +3179,7 @@
             rotate: 0,
             index: -1
           };
+          regionList.push(currentRegion);
           if (!regions[line]) regions[line] = currentRegion;
           continue;
         }
@@ -1554,6 +3192,9 @@
               currentPage.width = nums[0];
               currentPage.height = nums[1];
             }
+          } else if (key === 'scale') {
+            const sc = parseFloat(val);
+            if (!isNaN(sc) && sc > 0) currentPage.scale = sc;
           }
         } else {
           if (key === 'bounds') {
@@ -1593,7 +3234,7 @@
           }
         }
       }
-      return { pages, regions };
+      return { pages, regions, regionList };
     }
 
     function findAtlasRegion(atlas, attName, attPath) {
@@ -1601,14 +3242,19 @@
       const candidates = [attPath, attName].filter(Boolean);
       for (const c of candidates) {
         if (atlas.regions[c]) return atlas.regions[c];
-        const noExt = c.replace(/\.(png|jpg|jpeg|webp)$/i, '');
+        const noExt = stripImageExt(c);
         if (atlas.regions[noExt]) return atlas.regions[noExt];
         const shortName = noExt.split('/').pop();
         if (atlas.regions[shortName]) return atlas.regions[shortName];
       }
       const lowerKeys = Object.keys(atlas.regions);
       for (const c of candidates) {
-        const target = c.replace(/\.(png|jpg|jpeg|webp)$/i, '').split('/').pop().toLowerCase();
+        const targetFull = stripImageExt(c).toLowerCase();
+        const foundFull = lowerKeys.find((k) => k.toLowerCase() === targetFull);
+        if (foundFull) return atlas.regions[foundFull];
+      }
+      for (const c of candidates) {
+        const target = stripImageExt(c).split('/').pop().toLowerCase();
         const found = lowerKeys.find((k) => k.split('/').pop().toLowerCase() === target);
         if (found) return atlas.regions[found];
       }
@@ -1619,8 +3265,10 @@
       const byName = new Map();
       const byPath = new Map();
       for (const img of images) {
-        byName.set(img.file.name.toLowerCase(), img);
-        byPath.set(img.path.toLowerCase(), img);
+        const nameLow = img.file.name.toLowerCase();
+        const pathLow = img.path.toLowerCase();
+        if (!byName.has(nameLow)) byName.set(nameLow, img);
+        if (!byPath.has(pathLow)) byPath.set(pathLow, img);
       }
       return { byName, byPath };
     }
@@ -1637,10 +3285,7 @@
       if (entry.imgPromise) return entry.imgPromise;
       entry.imgPromise = new Promise((resolve) => {
         const im = new Image();
-        im.onload = () => {
-          entry.img = im;
-          resolve(im);
-        };
+        im.onload = () => { entry.img = im; resolve(im); };
         im.onerror = () => resolve(null);
         im.src = entry.url;
       });
@@ -1690,15 +3335,12 @@
     function evalRotate(keys, t) {
       return evalKeyScalar(keys, t, 0, (k) => (k.angle !== undefined ? k.angle : (k.value !== undefined ? k.value : 0)));
     }
-
     function evalTranslate(keys, t, axis) {
       return evalKeyScalar(keys, t, 0, (k) => (k[axis] !== undefined ? k[axis] : 0));
     }
-
     function evalScale(keys, t, axis) {
       return evalKeyScalar(keys, t, 1, (k) => (k[axis] !== undefined ? k[axis] : 1));
     }
-
     function evalAttachment(keys, t, setupName) {
       if (!Array.isArray(keys) || !keys.length) return setupName;
       if (t < (keys[0].time || 0)) return setupName;
@@ -1709,18 +3351,18 @@
       }
       return res;
     }
-
     function parseHexAlpha(hex) {
       if (typeof hex !== 'string' || hex.length < 8) return 1;
       const val = parseInt(hex.slice(6, 8), 16);
       return isNaN(val) ? 1 : val / 255;
     }
-
-    function evalAlpha(keys, t, setupHex) {
+    function evalAlpha(st, t, setupHex) {
       const def = parseHexAlpha(setupHex);
-      return evalKeyScalar(keys, t, def, (k) => parseHexAlpha(k.color));
+      if (st.alpha && Array.isArray(st.alpha) && st.alpha.length) {
+        return evalKeyScalar(st.alpha, t, def, (k) => (k.value !== undefined ? k.value : 1));
+      }
+      return evalKeyScalar(st.rgba || st.color, t, def, (k) => parseHexAlpha(k.color));
     }
-
     function evalDrawOrder(slots, keys, t) {
       const n = slots.length;
       const order = [];
@@ -1741,23 +3383,18 @@
       const out = new Array(n).fill(-1);
       const unchanged = [];
       let originalIdx = 0;
-      let unchangedIdx = 0;
 
       for (const off of chosen.offsets) {
         const sIdx = slotIndexByName.get(off.slot);
         if (sIdx === undefined) continue;
-        while (originalIdx !== sIdx && originalIdx < n) {
-          unchanged.push(originalIdx++);
-        }
+        while (originalIdx !== sIdx && originalIdx < n) unchanged.push(originalIdx++);
         const target = sIdx + (off.offset || 0);
         if (target >= 0 && target < n) out[target] = sIdx;
         originalIdx++;
       }
       while (originalIdx < n) unchanged.push(originalIdx++);
       for (let i = n - 1; i >= 0; i--) {
-        if (out[i] === -1 && unchanged.length) {
-          out[i] = unchanged.pop();
-        }
+        if (out[i] === -1 && unchanged.length) out[i] = unchanged.pop();
       }
       return out.filter((x) => x >= 0);
     }
@@ -1797,11 +3434,24 @@
       function resolve(bone) {
         if (worlds.has(bone.name)) return worlds.get(bone.name);
         const bt = animBones[bone.name] || {};
-        const lx = (bone.x || 0) + evalTranslate(bt.translate, t, 'x');
-        const ly = (bone.y || 0) + evalTranslate(bt.translate, t, 'y');
+        const dtx = (bt.translate && bt.translate.length)
+          ? evalTranslate(bt.translate, t, 'x')
+          : evalKeyScalar(bt.translatex, t, 0, (k) => (k.value !== undefined ? k.value : 0));
+        const dty = (bt.translate && bt.translate.length)
+          ? evalTranslate(bt.translate, t, 'y')
+          : evalKeyScalar(bt.translatey, t, 0, (k) => (k.value !== undefined ? k.value : 0));
+        const dsx = (bt.scale && bt.scale.length)
+          ? evalScale(bt.scale, t, 'x')
+          : evalKeyScalar(bt.scalex, t, 1, (k) => (k.value !== undefined ? k.value : 1));
+        const dsy = (bt.scale && bt.scale.length)
+          ? evalScale(bt.scale, t, 'y')
+          : evalKeyScalar(bt.scaley, t, 1, (k) => (k.value !== undefined ? k.value : 1));
+
+        const lx = (bone.x || 0) + dtx;
+        const ly = (bone.y || 0) + dty;
         const lrot = (bone.rotation || 0) + evalRotate(bt.rotate, t);
-        const lsx = (bone.scaleX !== undefined ? bone.scaleX : 1) * evalScale(bt.scale, t, 'x');
-        const lsy = (bone.scaleY !== undefined ? bone.scaleY : 1) * evalScale(bt.scale, t, 'y');
+        const lsx = (bone.scaleX !== undefined ? bone.scaleX : 1) * dsx;
+        const lsy = (bone.scaleY !== undefined ? bone.scaleY : 1) * dsy;
 
         const rad = lrot * Math.PI / 180;
         const cos = Math.cos(rad);
@@ -1833,7 +3483,7 @@
       return worlds;
     }
 
-    function computeAutoView(sp, loadedPages, loadedLoose, animInfo) {
+    function computeAutoView(sp, animInfo) {
       const sk = sp.data && sp.data.skeleton;
       if (sk && sk.width > 0 && sk.height > 0 && sk.x !== undefined && sk.y !== undefined) {
         return { cx: sk.x + sk.width / 2, cy: sk.y + sk.height / 2, bw: sk.width, bh: sk.height };
@@ -1895,15 +3545,15 @@
         if (!attName) continue;
 
         const att = getSkinAttachment(skData, slot.name, attName);
-        if (!att) continue;
+        if (!att || att.type === 'clipping' || att.type === 'boundingbox' || att.type === 'path' || att.type === 'point') continue;
         const world = worlds.get(slot.bone);
         if (!world) continue;
 
-        const alpha = evalAlpha(st.rgba || st.color, t, slot.color);
+        const alpha = evalAlpha(st, t, slot.color);
         if (alpha <= 0.004) continue;
 
         const attPath = att.path || attName;
-        let region = findAtlasRegion(atlas, attName, attPath);
+        const region = findAtlasRegion(atlas, attName, attPath);
         let imgEl = null;
         let sx = 0, sy = 0, sw = 0, sh = 0, origW = 0, origH = 0, offX = 0, offY = 0, rot = 0;
 
@@ -1914,8 +3564,8 @@
           offX = region.offX || 0; offY = region.offY || 0;
           rot = region.rotate || 0;
         } else {
-          const shortKey = String(attPath).replace(/\.(png|jpg|jpeg|webp)$/i, '').split('/').pop().toLowerCase();
-          const nameKey = String(attName).replace(/\.(png|jpg|jpeg|webp)$/i, '').split('/').pop().toLowerCase();
+          const shortKey = stripImageExt(attPath).split('/').pop().toLowerCase();
+          const nameKey = stripImageExt(attName).split('/').pop().toLowerCase();
           imgEl = loadedLoose.get(shortKey) || loadedLoose.get(nameKey) || null;
           if (!imgEl) continue;
           sw = imgEl.naturalWidth; sh = imgEl.naturalHeight;
@@ -1959,11 +3609,23 @@
 
         ctx.save();
         ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+        const blend = slot.blend || 'normal';
+        if (blend === 'additive') ctx.globalCompositeOperation = 'lighter';
+        else if (blend === 'screen') ctx.globalCompositeOperation = 'screen';
+        else if (blend === 'multiply') ctx.globalCompositeOperation = 'multiply';
+        else ctx.globalCompositeOperation = 'source-over';
+
         ctx.setTransform(m11 * dpr, m12 * dpr, m21 * dpr, m22 * dpr, dx * dpr, dy * dpr);
 
         if (rot === 90) {
-          ctx.rotate(-Math.PI / 2);
+          ctx.rotate(Math.PI / 2);
           ctx.drawImage(imgEl, sx, sy, sh, sw, -sh / 2, -sw / 2, sh, sw);
+        } else if (rot === 180) {
+          ctx.rotate(Math.PI);
+          ctx.drawImage(imgEl, sx, sy, sw, sh, -sw / 2, -sh / 2, sw, sh);
+        } else if (rot === 270) {
+          ctx.rotate(-Math.PI / 2);
+          ctx.drawImage(imgEl, sx, sy, sw, sh, -sw / 2, -sh / 2, sw, sh);
         } else {
           ctx.drawImage(imgEl, sx, sy, sw, sh, -sw / 2, -sh / 2, sw, sh);
         }
